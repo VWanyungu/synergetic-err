@@ -66,9 +66,9 @@ services:
       REDIS_URL: redis://redis:6379
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3003}
-      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3003}
-      BACKEND_URL: ${BACKEND_URL:-http://localhost:8080}
+      CORS_ORIGIN: ${CORS_ORIGIN:-https://riskregister.synergetic-consulting.co.ke}
+      FRONTEND_URL: ${FRONTEND_URL:-https://riskregister.synergetic-consulting.co.ke}
+      BACKEND_URL: ${BACKEND_URL:-https://riskregisterapi.synergetic-consulting.co.ke}
       ACCESS_TOKEN_SECRET: ${ACCESS_TOKEN_SECRET:-dev_access_secret_1234567890}
       REFRESH_TOKEN_SECRET: ${REFRESH_TOKEN_SECRET:-dev_refresh_secret_1234567890}
       FORGOT_PASSWORD_TOKEN_SECRET: ${FORGOT_PASSWORD_TOKEN_SECRET:-dev_forgot_secret_1234567890}
