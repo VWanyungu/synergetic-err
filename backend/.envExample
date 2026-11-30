@@ -66,6 +66,5 @@ FRONTEND_URL=http://localhost:3003
 BACKEND_URL=http://localhost:8080
 
 # Mail Configuration
-GMAIL_USER=
-GMAIL_APP_PASSWORD=
+USESEND_API_KEY=
 MAIL_FROM=

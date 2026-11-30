@@ -49,7 +49,7 @@ export const health: RequestHandler = async (_req, res) => {
     }),
   ]);
   const storage: Check = { status: isStorageConfigured() ? 'ok' : 'not_configured', provider: process.env.NODE_ENV === 'production' ? 'r2' : 'cloudinary' };
-  const mail: Check = { status: process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD ? 'ok' : 'not_configured' };
+  const mail: Check = { status: process.env.USESEND_API_KEY ? 'ok' : 'not_configured' };
 
   const pending = typeof migrationCheck.pending === 'number' && migrationCheck.pending > 0;
   const status = database.status === 'error' || cache.status === 'error' ? 'down' : storage.status !== 'ok' || mail.status !== 'ok' || migrationCheck.status !== 'ok' || pending ? 'degraded' : 'ok';

@@ -100,7 +100,7 @@ Container logs are the usual culprit when rotation was not configured. Add the `
 |---|---|---|
 | "This account is deactivated" | an Admin deactivated the user | Admin page, reactivate |
 | "Password does not match" for everyone | secrets were rotated, or the database was restored from before a password change | have users use **Forgot password?** |
-| Reset email never arrives | Gmail app password revoked or `GMAIL_*` missing | check `docker compose logs backend`, create a new app password, update `.env`, `docker compose up -d backend` |
+| Reset email never arrives | useSend API key revoked or `USESEND_API_KEY` missing | check `docker compose logs backend`, create a new API key at app.usesend.com, update `.env`, `docker compose up -d backend` |
 | Signed out repeatedly | Redis was restarted and lost the revoked-token and session markers, or the clock drifted | check `docker compose ps redis`, `timedatectl` |
 | Everyone signed out at once | an auth secret changed | expected after rotation; users sign in again |
 
