@@ -1,10 +1,10 @@
 name: Deploy to Production
 
 on:
-  push:
+  pull_request:
+    types: [closed]
     branches:
       - main
-  workflow_dispatch:
 
 env:
   BACKEND_IMAGE: ${{ secrets.DOCKERHUB_USERNAME || 'vwanyungu' }}/synergetic-err-backend
@@ -13,6 +13,7 @@ env:
 jobs:
   test:
     name: Tests
+    if: github.event.pull_request.merged == true
     uses: ./.github/workflows/test.yml
 
   build-and-push:
@@ -22,6 +23,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -39,10 +42,10 @@ jobs:
           file: ./backend/Dockerfile
           push: true
           build-args: |
-            APP_VERSION=${{ github.sha }}
+            APP_VERSION=${{ github.event.pull_request.merge_commit_sha }}
           tags: |
             ${{ env.BACKEND_IMAGE }}:latest
-            ${{ env.BACKEND_IMAGE }}:${{ github.sha }}
+            ${{ env.BACKEND_IMAGE }}:${{ github.event.pull_request.merge_commit_sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -56,7 +59,7 @@ jobs:
             NEXT_PUBLIC_API_URL=${{ secrets.NEXT_PUBLIC_API_URL || 'http://localhost:8080' }}
           tags: |
             ${{ env.FRONTEND_IMAGE }}:latest
-            ${{ env.FRONTEND_IMAGE }}:${{ github.sha }}
+            ${{ env.FRONTEND_IMAGE }}:${{ github.event.pull_request.merge_commit_sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
