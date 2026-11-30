@@ -16,7 +16,7 @@ One VPS, one Docker Compose project, one external proxy.
 | `db` | PostgreSQL 16 | `backend` only |
 | `redis` | Redis 7, cache and revoked sessions | `backend` only |
 | Cloudflare R2 | files: attachments (private), profile pictures (public), database backups (private) | `backend`, backup job |
-| Gmail SMTP | password-reset email | `backend` |
+| useSend SMTP | password-reset email | `backend` |
 
 In production the backend uses **only** these services. Cloudinary and Upstash are for development and staging; setting `NODE_ENV=production` switches uploads to R2 and the cache to the local Redis.
 
@@ -171,7 +171,7 @@ All configuration lives in `.env` on the VPS, which is never committed and never
 | Database | `DB_USER`, `DB_PASSWORD`, `DB_NAME` | long random password |
 | Auth | `ACCESS_TOKEN_SECRET`, `REFRESH_TOKEN_SECRET`, `FORGOT_PASSWORD_TOKEN_SECRET` | each 48+ random characters, all different. Rotating one signs everyone out. |
 | Files | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_BUCKET_NAME`, `R2_PUBLIC_URL` | see [Storage and backups](/operations/storage-and-backups) |
-| Mail | `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `MAIL_FROM` | password reset does not work without these |
+| Mail | `USESEND_API_KEY`, `MAIL_FROM` | password reset does not work without these |
 | Monitoring | `METRICS_TOKEN` | Prometheus sends it to `/metrics`. Without it, production serves no metrics. |
 
 Generate secrets with `openssl rand -base64 48`, and `METRICS_TOKEN` with `openssl rand -hex 32`.
