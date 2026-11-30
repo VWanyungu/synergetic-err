@@ -7,8 +7,8 @@ on:
       - main
 
 env:
-  BACKEND_IMAGE: ${{ secrets.DOCKERHUB_USERNAME || 'vwanyungu' }}/synergetic-err-backend
-  FRONTEND_IMAGE: ${{ secrets.DOCKERHUB_USERNAME || 'vwanyungu' }}/synergetic-err-frontend
+  BACKEND_IMAGE: ${{ secrets.DOCKERHUB_USERNAME || 'wanyungu' }}/synergetic-err-backend
+  FRONTEND_IMAGE: ${{ secrets.DOCKERHUB_USERNAME || 'wanyungu' }}/synergetic-err-frontend
 
 jobs:
   test:
@@ -85,7 +85,7 @@ jobs:
             echo "==> Deploying Synergetic Enterprise Risk Register..."
 
             # Navigate to application directory
-            APP_DIR="${{ secrets.VPS_APP_DIR || '/var/www/synergetic-err' }}"
+            APP_DIR="${{ secrets.VPS_APP_DIR || '/www/enterprise-risk-register' }}"
             if [ ! -d "$APP_DIR" ]; then
               echo "Error: Directory $APP_DIR does not exist on VPS."
               exit 1
