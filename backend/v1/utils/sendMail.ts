@@ -2,11 +2,11 @@ import nodemailer from 'nodemailer';
 import 'dotenv/config';
 
 const transporter = nodemailer.createTransport({
-  host: 'smtp.usesend.com',
+  host: 'smtp.usesendy.com',
   port: 465,
   secure: true,
   auth: {
-    user: 'usesend',
+    user: 'apikey',
     pass: process.env.USESEND_API_KEY,
   },
 });
