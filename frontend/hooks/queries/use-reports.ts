@@ -8,4 +8,17 @@ export interface ReportMonth {
   total: number;
 }
 
-export const useReportMonths = () => useQuery({ queryKey: ["report-months"], queryFn: () => api<ReportMonth[]>("/dashboard/months") });
+export interface ReportMonths {
+  months: ReportMonth[];
+  scoped: boolean;
+  departmentId: string;
+  departments: { id: string; name: string }[];
+}
+
+export const useReportMonths = (departmentId: string) => {
+  const params = new URLSearchParams({ departmentId });
+  return useQuery({
+    queryKey: ["report-months", departmentId],
+    queryFn: () => api<ReportMonths>(`/dashboard/months?${params}`),
+  });
+};

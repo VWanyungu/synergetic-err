@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { ChevronRight, ChevronsUpDown } from "lucide-react";
 import { Alert } from "@/components/auth/auth-ui";
 import { ReportButton } from "@/components/dashboard/report-button";
@@ -21,6 +21,8 @@ const REPORT_TABLE = { ...DEFAULT_FILTERS, sort: "rating_desc", status: [] };
 export default function ReportPage() {
   const { month } = useParams<{ month: string }>();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const requestedDepartmentId = searchParams.get("departmentId") ?? "";
   const { setMonth } = usePeriod();
   const me = useMe();
   const [open, setOpen] = useState(false);
@@ -28,8 +30,18 @@ export default function ReportPage() {
   useOutsideClick(switcherRef, () => setOpen(false));
 
   const valid = /^\d{4}-(0[1-9]|1[0-2])$/.test(month);
-  const report = useDashboard(valid ? month : "", "", REPORT_TABLE);
+  const report = useDashboard(valid ? month : "", requestedDepartmentId, REPORT_TABLE);
   const period = valid ? monthLabel(month) : "";
+  const selectedDepartment = report.data?.scoped ? report.data.departmentId : requestedDepartmentId;
+  const departmentItems = report.data?.scoped
+    ? report.data.departments
+    : [{ id: "", name: "All departments" }, ...(report.data?.departments ?? [])];
+  const setDepartment = (id: string) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (id) params.set("departmentId", id);
+    else params.delete("departmentId");
+    router.push(`/reports/${month}${params.size ? `?${params}` : ""}`);
+  };
 
   if (!valid)
     return (
@@ -43,7 +55,7 @@ export default function ReportPage() {
     <div className="flex flex-col gap-8">
       <header className="flex flex-col gap-3">
         <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[14px] leading-normal">
-          <Link href="/reports" className="text-brand hover:underline">Reports</Link>
+          <Link href={`/reports${selectedDepartment ? `?departmentId=${selectedDepartment}` : ""}`} className="text-brand hover:underline">Reports</Link>
           <ChevronRight className="size-3 text-ink-muted" aria-hidden />
           <div ref={switcherRef} className="relative flex items-center" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
             <button
@@ -65,8 +77,8 @@ export default function ReportPage() {
                 month={month}
                 onApply={(m) => {
                   setOpen(false);
-                  if (m && m !== month) router.push(`/reports/${m}`);
-                  else if (!m) router.push("/reports");
+                  if (m && m !== month) router.push(`/reports/${m}${selectedDepartment ? `?departmentId=${selectedDepartment}` : ""}`);
+                  else if (!m) router.push(`/reports${selectedDepartment ? `?departmentId=${selectedDepartment}` : ""}`);
                 }}
               />
             )}
@@ -78,6 +90,15 @@ export default function ReportPage() {
             <p className="text-[15px] leading-[1.6] text-ink-muted">{report.data ? (report.data.departmentId ? (report.data.departments.find((d) => d.id === report.data.departmentId)?.name ?? "Department") : "All departments") : " "}</p>
           </div>
           <div className="flex items-center gap-2">
+            {report.data && (
+              <Dropdown
+                label="Department:"
+                align="right"
+                selectedId={selectedDepartment}
+                items={departmentItems}
+                onSelect={setDepartment}
+              />
+            )}
             {/* The detail lives in the app: open it with this report's period already selected. */}
             {/* <button type="button" onClick={() => { setMonth(month); router.push("/"); }} className="flex h-[34px] cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border border-line-input bg-surface px-4 text-[13px] font-medium transition-[background-color,transform] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:bg-field active:scale-[0.98]">
               Open in the app
