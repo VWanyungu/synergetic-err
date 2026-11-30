@@ -2,6 +2,7 @@ import express from 'express';
 import { Users } from '../database/utils/database.js';
 import generateJwtToken from '../utils/generateJwtToken.js';
 import { sendPasswordResetMail } from '../utils/sendMail.js';
+import { passwordResetEmail } from '../utils/resetEmail.js';
 
 const router = express.Router();
 
@@ -28,8 +29,11 @@ router.post('/', async (req, res) => {
 
   const sendRes = await sendPasswordResetMail({
     to: user.email,
-    subject: 'ERR - Password Reset',
-    html: `<p><a href="${process.env.FRONTEND_URL}/reset-password/${forgotPasswordToken}">Click to reset your password. This link is valid for 15 minutes.</a></p>`,
+    subject: 'Reset your Enterprise Risk Register password',
+    html: passwordResetEmail(
+      `${process.env.FRONTEND_URL}/reset-password/${forgotPasswordToken}`,
+      `${process.env.FRONTEND_URL}/synergetic-logo.png`,
+    ),
   });
 
   if (sendRes.status === 'error') {
