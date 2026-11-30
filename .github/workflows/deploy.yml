@@ -85,7 +85,7 @@ jobs:
             echo "==> Deploying Synergetic Enterprise Risk Register..."
 
             # Navigate to application directory
-            APP_DIR="${{ secrets.VPS_APP_DIR || '/www/enterprise-risk-register' }}"
+            APP_DIR="${{ secrets.VPS_APP_DIR || '/root/www/enterprise-risk-register' }}"
             if [ ! -d "$APP_DIR" ]; then
               echo "Error: Directory $APP_DIR does not exist on VPS."
               exit 1
