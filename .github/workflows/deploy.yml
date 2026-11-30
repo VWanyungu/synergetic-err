@@ -7,8 +7,8 @@ on:
       - main
 
 env:
-  BACKEND_IMAGE: ${{ secrets.DOCKERHUB_USERNAME || 'vwanyungu' }}/synergetic-err-backend
-  FRONTEND_IMAGE: ${{ secrets.DOCKERHUB_USERNAME || 'vwanyungu' }}/synergetic-err-frontend
+  BACKEND_IMAGE: ${{ secrets.DOCKERHUB_USERNAME || 'wanyungu' }}/synergetic-err-backend
+  FRONTEND_IMAGE: ${{ secrets.DOCKERHUB_USERNAME || 'wanyungu' }}/synergetic-err-frontend
 
 jobs:
   test:
@@ -46,8 +46,8 @@ jobs:
           tags: |
             ${{ env.BACKEND_IMAGE }}:latest
             ${{ env.BACKEND_IMAGE }}:${{ github.event.pull_request.merge_commit_sha }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=registry,ref=${{ env.BACKEND_IMAGE }}:buildcache
+          cache-to: type=registry,ref=${{ env.BACKEND_IMAGE }}:buildcache,mode=max
 
       - name: Build and push Frontend image
         uses: docker/build-push-action@v6
@@ -60,8 +60,8 @@ jobs:
           tags: |
             ${{ env.FRONTEND_IMAGE }}:latest
             ${{ env.FRONTEND_IMAGE }}:${{ github.event.pull_request.merge_commit_sha }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=registry,ref=${{ env.FRONTEND_IMAGE }}:buildcache
+          cache-to: type=registry,ref=${{ env.FRONTEND_IMAGE }}:buildcache,mode=max
 
   deploy:
     name: Deploy to VPS & Run Migrations
@@ -85,7 +85,7 @@ jobs:
             echo "==> Deploying Synergetic Enterprise Risk Register..."
 
             # Navigate to application directory
-            APP_DIR="${{ secrets.VPS_APP_DIR || '/var/www/synergetic-err' }}"
+            APP_DIR="${{ secrets.VPS_APP_DIR || '/www/enterprise-risk-register' }}"
             if [ ! -d "$APP_DIR" ]; then
               echo "Error: Directory $APP_DIR does not exist on VPS."
               exit 1
