@@ -6,6 +6,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { ChevronRight, ChevronsUpDown } from "lucide-react";
 import { Alert } from "@/components/auth/auth-ui";
 import { ReportButton } from "@/components/dashboard/report-button";
+import { Dropdown } from "@/components/ui/dropdown";
 import { DateMenu, monthLabel } from "@/components/risk-register/filter-menus";
 import { Skeleton } from "@/components/risk-detail/ui";
 import { ReportView } from "@/components/reports/report-view";
