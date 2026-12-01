@@ -18,8 +18,8 @@ This section is for whoever runs the system. The user guides cover using the app
 flowchart LR
   U[Users] --> CF[Cloudflare<br/>DNS, TLS, WAF]
   CF --> RP[Reverse proxy on the VPS<br/>Caddy]
-  RP -->|err.example.com| FE[frontend :3003<br/>Next.js]
-  RP -->|api.err.example.com| BE[backend :8080<br/>Express + Knex]
+  RP -->|riskregister.synergetic-consulting.co.ke| FE[frontend :3003<br/>Next.js]
+  RP -->|riskregisterapi.synergetic-consulting.co.ke| BE[backend :8080<br/>Express + Knex]
   FE --> BE
   BE --> PG[(PostgreSQL 16)]
   BE --> RD[(Redis 7)]

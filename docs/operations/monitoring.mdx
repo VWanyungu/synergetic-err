@@ -88,11 +88,11 @@ Create these in Uptime Kuma, checking every 60 seconds with 2 retries before ale
 
 | Monitor | Type | Target | Pass when |
 |---|---|---|---|
-| Site | HTTPS keyword | `https://err.example.com/login` | 200 and the word `Welcome` |
-| API health | HTTPS json-query | `https://api.err.example.com/health` | 200 and `status` is not `down` |
+| Site | HTTPS keyword | `https://riskregister.synergetic-consulting.co.ke/login` | 200 and the word `Welcome` |
+| API health | HTTPS json-query | `https://riskregisterapi.synergetic-consulting.co.ke/health` | 200 and `status` is not `down` |
 | API degraded | HTTPS json-query | the same URL | `status` equals `ok` (alert as a **ticket**) |
 | TLS certificate | certificate expiry | both hostnames | alert 21 days before expiry |
-| Domain | domain expiry | `example.com` | alert 30 days before |
+| Domain | domain expiry | `synergetic-consulting.co.ke` | alert 30 days before |
 
 ## Layer 2: backup heartbeat
 

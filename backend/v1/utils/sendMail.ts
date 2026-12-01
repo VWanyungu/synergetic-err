@@ -2,12 +2,12 @@ import nodemailer from 'nodemailer';
 import 'dotenv/config';
 
 const transporter = nodemailer.createTransport({
-  host: 'smtp.gmail.com',
+  host: 'smtp.usesendy.com',
   port: 465,
   secure: true,
   auth: {
-    user: process.env.GMAIL_USER,
-    pass: process.env.GMAIL_APP_PASSWORD,
+    user: 'apikey',
+    pass: process.env.USESEND_API_KEY,
   },
 });
 
@@ -24,6 +24,9 @@ export interface MailResult {
 }
 
 export const sendPasswordResetMail = async (mail: MailInput): Promise<MailResult> => {
+  // The relay rejects a blank From with an unhelpful 554, so fail with the real cause.
+  if (!process.env.MAIL_FROM?.trim()) throw new Error('MAIL_FROM is not set');
+
   const info = await transporter.sendMail({
     from: process.env.MAIL_FROM,
     to: mail.to,

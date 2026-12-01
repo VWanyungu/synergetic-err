@@ -139,11 +139,25 @@ export async function topFor(userId: string, v: TableQuery) {
 
 // GET /dashboard/months — every month a report can be run for: from the first month with any rating history up to this month, newest first,
 // with how many risks existed (not archived) at the end of each.
-router.get('/months', async (_req, res) => {
+router.get('/months', async (req, res) => {
+  const { error, value } = Joi.object({ departmentId: Joi.string().uuid().empty('') }).validate(req.query, { stripUnknown: true });
+  if (error) {
+    res.status(400).json({ status: 'error', data: null, message: error.message });
+    return;
+  }
   try {
-    const [first, created] = await Promise.all([
+    const [first, own] = await Promise.all([
       db('risk_rating_snapshots').min('month as first').first<{ first: string | null }>(),
-      db('risks').whereNull('archived_at').groupByRaw(`to_char(created_at at time zone 'UTC', 'YYYY-MM')`).select(db.raw(`to_char(created_at at time zone 'UTC', 'YYYY-MM') as month`), db.raw('count(*)::int as n')),
+      scopedDepartment(req.user!.userId),
+    ]);
+    const departmentId = own ?? value.departmentId;
+    const [created, departments] = await Promise.all([
+      db('risks')
+        .whereNull('archived_at')
+        .modify((q) => departmentId && q.where('department_id', departmentId))
+        .groupByRaw(`to_char(created_at at time zone 'UTC', 'YYYY-MM')`)
+        .select(db.raw(`to_char(created_at at time zone 'UTC', 'YYYY-MM') as month`), db.raw('count(*)::int as n')),
+      db('departments').select('id', 'name').orderBy('name').modify((q) => own && q.where('id', own)),
     ]);
     const perMonth = new Map((created as { month: string; n: number }[]).map((c) => [c.month, c.n]));
     const firstMonth = Math.min(...[...perMonth.keys()].map((k) => Date.parse(`${k}-01T00:00:00Z`)));
@@ -161,7 +175,11 @@ router.get('/months', async (_req, res) => {
       if (t >= start && total > 0) months.push({ month: key, total });
       t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1);
     }
-    res.status(200).json({ status: 'success', data: months.reverse(), message: 'Report months retrieved successfully' });
+    res.status(200).json({
+      status: 'success',
+      data: { months: months.reverse(), scoped: !!own, departmentId: departmentId ?? '', departments },
+      message: 'Report months retrieved successfully',
+    });
   } catch (err) {
     sendRouteError(res, err);
   }

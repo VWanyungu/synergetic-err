@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { FileText } from "lucide-react";
 import { Alert } from "@/components/auth/auth-ui";
 import { monthLabel } from "@/components/risk-register/filter-menus";
@@ -13,11 +14,25 @@ import { cn } from "@/lib/utils";
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export default function ReportsPage() {
-  const months = useReportMonths();
-  const years = [...new Set((months.data ?? []).map((m) => m.month.slice(0, 4)))].sort((a, b) => b.localeCompare(a));
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const departmentId = searchParams.get("departmentId") ?? "";
+  const months = useReportMonths(departmentId);
+  const reportMonths = months.data?.months ?? [];
+  const years = [...new Set(reportMonths.map((m) => m.month.slice(0, 4)))].sort((a, b) => b.localeCompare(a));
   const [picked, setYear] = useState("");
   const year = picked || years[0] || "";
-  const available = new Map((months.data ?? []).map((m) => [m.month, m.total]));
+  const available = new Map(reportMonths.map((m) => [m.month, m.total]));
+  const selectedDepartment = months.data?.scoped ? months.data.departmentId : departmentId;
+  const departmentItems = months.data?.scoped
+    ? months.data.departments
+    : [{ id: "", name: "All departments" }, ...(months.data?.departments ?? [])];
+  const setDepartment = (id: string) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (id) params.set("departmentId", id);
+    else params.delete("departmentId");
+    router.push(`/reports${params.size ? `?${params}` : ""}`);
+  };
 
   return (
     <div className="flex flex-col gap-8">
@@ -35,7 +50,7 @@ export default function ReportsPage() {
         </div>
       ) : !months.data ? (
         <div aria-busy="true" aria-label="Loading reports" className="flex flex-col gap-4"><Skeleton className="h-9 w-32" /><Skeleton className="h-[260px] rounded-2xl" /></div>
-      ) : months.data.length === 0 ? (
+      ) : reportMonths.length === 0 ? (
         <div className="flex flex-col items-center gap-3 py-24 text-center">
           <FileText className="size-8 text-ink-muted" strokeWidth={1.5} aria-hidden />
           <p className="text-[15px] font-medium">No reports yet</p>
@@ -43,7 +58,13 @@ export default function ReportsPage() {
         </div>
       ) : (
         <>
-          <div>
+          <div className="flex flex-wrap gap-2">
+            <Dropdown
+              label="Department:"
+              selectedId={selectedDepartment}
+              items={departmentItems}
+              onSelect={setDepartment}
+            />
             <Dropdown
               label="Year:"
               selectedId={year}
@@ -62,7 +83,7 @@ export default function ReportsPage() {
                   <span className="text-[13px] text-ink-muted">No report</span>
                 </div>
               ) : (
-                <Link key={key} href={`/reports/${key}`} className={cn(tile, "group border-line bg-surface transition-[transform,border-color] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]  hover:border-b-2 hover:border-b-brand")}>
+                <Link key={key} href={`/reports/${key}${selectedDepartment ? `?departmentId=${selectedDepartment}` : ""}`} className={cn(tile, "group border-line bg-surface transition-[transform,border-color] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]  hover:border-b-2 hover:border-b-brand")}>
                   <span className="text-[15px] font-semibold group-hover:text-brand">{monthLabel(key)}</span>
                   <span className="text-[13px] text-ink-muted">{total} {total === 1 ? "risk" : "risks"} on record</span>
                 </Link>
