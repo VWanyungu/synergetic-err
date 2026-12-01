@@ -11,7 +11,11 @@ export interface Me {
   departmentId: string | null;
   department: string | null;
   divisionId: string | null;
-  roles: { role: string; since: string; grantedBy: string | null }[];
+  /** Departments and divisions the user's role grants are scoped to. */
+  departmentIds: string[];
+  divisionIds: string[];
+  /** One entry per grant: a role held for two departments appears twice. */
+  roles: { role: string; since: string; grantedBy: string | null; departmentId: string | null; department: string | null; divisionId: string | null; division: string | null }[];
 }
 
 export const useMe = () => useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/me") });

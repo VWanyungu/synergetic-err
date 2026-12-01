@@ -43,7 +43,7 @@ export default function ProfilePage() {
   const u = me.data;
   const name = `${u.firstName} ${u.lastName}`.trim() || u.email;
   const initials = (`${u.firstName[0] ?? ""}${u.lastName[0] ?? ""}` || u.email.slice(0, 2)).toUpperCase();
-  const scope = (role: string) => (WHOLE_ORG.includes(role) ? "All departments" : (u.department ?? "No department set"));
+  const scope = (r: (typeof u.roles)[number]) => (WHOLE_ORG.includes(r.role) ? "All departments" : (r.department ?? r.division ?? "No department set"));
 
   return (
     // The page gutter is 24px a side; at full width the card runs the whole 1200px.
@@ -95,9 +95,9 @@ export default function ProfilePage() {
               </div>
               {u.roles.length === 0 && <p className="border-t border-line py-3 text-[13px] text-ink-muted">No roles assigned.</p>}
               {u.roles.map((r) => (
-                <div key={r.role} className="grid grid-cols-[1.2fr_1.4fr_1fr_1fr] gap-4 border-t border-line py-3 text-[13px] leading-normal">
+                <div key={`${r.role}-${r.departmentId ?? r.divisionId ?? ""}`} className="grid grid-cols-[1.2fr_1.4fr_1fr_1fr] gap-4 border-t border-line py-3 text-[13px] leading-normal">
                   <span className="font-medium">{r.role}</span>
-                  <span>{scope(r.role)}</span>
+                  <span>{scope(r)}</span>
                   <span className="text-ink-muted">{r.grantedBy ?? "—"}</span>
                   <span className="text-ink-muted">{fmtDate(r.since)}</span>
                 </div>

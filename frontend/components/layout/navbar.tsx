@@ -11,7 +11,7 @@ import { ICONS } from "@/components/registers/registers-view";
 import { useDivisions, useRegisters } from "@/hooks/queries/use-registers";
 import { useUnreadCount } from "@/hooks/queries/use-notifications";
 import { useMe } from "@/hooks/queries/use-me";
-import { divisionAccess, isDivisionLead } from "@/lib/roles";
+import { divisionAccess, divisionHome, isDivisionLead } from "@/lib/roles";
 import { useAuth } from "@/contexts/auth-context";
 import { cn } from "@/lib/utils";
 
@@ -85,8 +85,8 @@ export function Navbar() {
         <Image src="/synergetic-logo.png" alt="Synergetic" width={106} height={45} priority />
       </Link>
       <nav className="ml-4 hidden items-center gap-1 lg:flex">
-        {/* A Division Lead has one place to go: their division's register. */}
-        {divisionLead && me.data?.divisionId ? link(`/risks/division/${me.data.divisionId}`, "My division", pathname.startsWith("/risks")) : (
+        {/* A Division Lead has one place to go: their divisions' registers. */}
+        {divisionLead && me.data?.divisionIds.length ? link(divisionHome(me.data.divisionIds).href, divisionHome(me.data.divisionIds).label, pathname.startsWith("/risks")) : (
         <>
         {link("/", "Dashboard", pathname === "/")}
 

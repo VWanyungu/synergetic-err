@@ -16,6 +16,9 @@ export interface UserRow {
   /** Deprecated: the most privileged role. Use `roles`. */
   global_role: RoleName | null;
   roles: RoleName[];
+  /** Departments and divisions the role grants are scoped to. */
+  departments: { id: string; name: string }[];
+  divisions: { id: string; name: string }[];
   department_id: string | null;
   department: string | null;
   division_id: string | null;
@@ -49,8 +52,8 @@ export interface UserUpdate {
   lastName?: string;
   phone?: string | null;
   globalRoles?: RoleName[];
-  departmentId?: string | null;
-  divisionId?: string | null;
+  departmentIds?: string[];
+  divisionIds?: string[];
 }
 
 export interface NewUser extends UserUpdate {

@@ -7,7 +7,7 @@ import { Alert } from "@/components/auth/auth-ui";
 import { RegisterCards, RegisterTable } from "@/components/registers/registers-view";
 import { useMe } from "@/hooks/queries/use-me";
 import { useDivisions, useRegisters } from "@/hooks/queries/use-registers";
-import { divisionAccess } from "@/lib/roles";
+import { divisionAccess, isDivisionLead } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 
 const ICON = "absolute inset-0 size-[18px] transition-[transform,opacity] duration-[280ms] ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none";
@@ -19,7 +19,9 @@ function AllRegisters() {
   const me = useMe().data;
   // A department-only user has no division register to switch to.
   const noDivisions = !!me && divisionAccess(me.roles.map((r) => r.role)) === "none";
-  const kind = noDivisions ? "department" : wanted;
+  // A Division Lead has no department registers either.
+  const noDepartments = !!me && isDivisionLead(me.roles.map((r) => r.role));
+  const kind = noDivisions ? "department" : noDepartments ? "division" : wanted;
   const departments = useRegisters();
   const divisions = useDivisions();
   const registers = kind === "division" ? divisions : departments;
@@ -30,7 +32,7 @@ function AllRegisters() {
         <div className="flex flex-col gap-4">
           <h1 className="text-[26px] font-semibold sm:text-[32px] leading-[1.15] tracking-[-0.96px]">All registers</h1>
           {/* Segmented switch: a raised pill slides under the active label. */}
-          {!noDivisions && <div className="relative grid w-max grid-cols-2 rounded-full bg-field p-1" role="tablist" aria-label="Register type">
+          {!noDivisions && !noDepartments && <div className="relative grid w-max grid-cols-2 rounded-full bg-field p-1" role="tablist" aria-label="Register type">
             <span
               aria-hidden
               className={cn(

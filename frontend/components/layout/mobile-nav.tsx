@@ -9,7 +9,7 @@ import { useTheme } from "@/components/theme-provider";
 import { useAuth } from "@/contexts/auth-context";
 import { useMe } from "@/hooks/queries/use-me";
 import { useDivisions, useRegisters } from "@/hooks/queries/use-registers";
-import { divisionAccess, isDivisionLead } from "@/lib/roles";
+import { divisionAccess, divisionHome, isDivisionLead } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 
 const EASE = "ease-[cubic-bezier(0.32,0.72,0,1)]";
@@ -79,8 +79,8 @@ export function MobileNav() {
         <GlobalSearch mobile onNavigate={() => setOpen(false)} />
 
         <nav className="mt-5 flex flex-col gap-0.5">
-          {lead && me?.divisionId ? (
-            item(`/risks/division/${me.divisionId}`, "My division", pathname.startsWith("/risks"), 0)
+          {lead && me?.divisionIds.length ? (
+            item(divisionHome(me.divisionIds).href, divisionHome(me.divisionIds).label, pathname.startsWith("/risks"), 0)
           ) : (
             <>
               {item("/", "Dashboard", pathname === "/", 0)}

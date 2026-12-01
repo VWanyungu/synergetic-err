@@ -5,7 +5,8 @@ import { LoaderCircle, LogOut, X } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api-client";
 import { useQuery } from "@tanstack/react-query";
-import { ChipGroup, TextField, SelectField } from "@/components/risk-form/fields";
+import { RoleChip, ScopeChip } from "@/components/admin/scope-chip";
+import { TextField } from "@/components/risk-form/fields";
 import { Avatar, SectionLabel } from "@/components/risk-detail/ui";
 import { useDepartments } from "@/hooks/queries/use-risks";
 import { useCreateUser, useRemoveSessions, useSetUserStatus, useUpdateUser, type RoleName, type UserRow } from "@/hooks/queries/use-users";
@@ -32,8 +33,8 @@ export function UserPanel({ user, actorIsAdmin, isSelf, onClose }: { user: UserR
   const [last, setLast] = useState(user?.last_name ?? "");
   const [email, setEmail] = useState(user?.email ?? "");
   const [phone, setPhone] = useState(user?.phone_number ?? "");
-  const [department, setDepartment] = useState(user?.department_id ?? "");
-  const [division, setDivision] = useState(user?.division_id ?? "");
+  const [departmentIds, setDepartmentIds] = useState<string[]>(user?.departments.map((d) => d.id) ?? []);
+  const [divisionIds, setDivisionIds] = useState<string[]>(user?.divisions.map((d) => d.id) ?? []);
   const [roles, setRoles] = useState<string[]>(user?.roles ?? []);
   const [confirming, setConfirming] = useState(false);
 
@@ -42,17 +43,18 @@ export function UserPanel({ user, actorIsAdmin, isSelf, onClose }: { user: UserR
   const roleOptions = ["Department Lead", "Risk Champion", "Division Lead", "Risk Officer", ...(actorIsAdmin ? ["Admin"] : [])];
   const isDivisionLead = roles.includes("Division Lead");
   const departmentRole = roles.find((r) => DEPARTMENT_ROLES.includes(r));
-  const needsDepartment = !!departmentRole && !department;
-  const needsDivision = isDivisionLead && !division;
+  const needsDepartment = !!departmentRole && departmentIds.length === 0;
+  const needsDivision = isDivisionLead && divisionIds.length === 0;
   const roleChanged = !creating && (roles.length !== user.roles.length || roles.some((r) => !(user.roles as string[]).includes(r)));
   const emailChanged = !creating && email.trim().toLowerCase() !== user.email.toLowerCase();
-  const scopeChanged = !creating && (department !== (user.department_id ?? "") || division !== (user.division_id ?? ""));
+  const differs = (a: string[], b: string[]) => a.length !== b.length || a.some((x) => !b.includes(x));
+  const scopeChanged = !creating && ((!!departmentRole && differs(departmentIds, user.departments.map((d) => d.id))) || (isDivisionLead && differs(divisionIds, user.divisions.map((d) => d.id))));
   const dirty = creating
     ? !!first.trim() && !!last.trim() && !!email.trim()
     : first.trim() !== user.first_name || last.trim() !== user.last_name || phone.trim() !== (user.phone_number ?? "") || emailChanged || roleChanged || scopeChanged;
   const invalid = !first.trim() || !last.trim() || !email.trim() || needsDepartment || needsDivision;
 
-  const body = { firstName: first.trim(), lastName: last.trim(), phone: phone.trim() || null, ...(departmentRole && { departmentId: department || null }), ...(isDivisionLead && { divisionId: division || null }), globalRoles: roles as RoleName[] };
+  const body = { firstName: first.trim(), lastName: last.trim(), phone: phone.trim() || null, ...(departmentRole && { departmentIds }), ...(isDivisionLead && { divisionIds }), globalRoles: roles as RoleName[] };
   const save = () =>
     creating
       ? create.mutate({ ...body, email: email.trim() }, { onSuccess: () => { toast.success("User created"); onClose(); }, onError: (e) => toast.error(e.message) })
@@ -117,10 +119,34 @@ export function UserPanel({ user, actorIsAdmin, isSelf, onClose }: { user: UserR
           <SectionLabel>Permissions</SectionLabel>
           <div className={cn("flex flex-col gap-2", locked && "pointer-events-none opacity-60")}>
             <span className="text-[13px] font-medium leading-normal text-ink-muted">Roles</span>
-            <ChipGroup options={roleOptions.map((r) => ({ id: r, name: r }))} value={roles} onChange={setRoles} emptyText="No roles available." />
+            <div className="flex flex-wrap gap-2">
+              {roleOptions.map((r) => {
+                const on = roles.includes(r);
+                const toggleRole = () => setRoles((cur) => (cur.includes(r) ? cur.filter((x) => x !== r) : [...cur, r]));
+                const department = DEPARTMENT_ROLES.includes(r);
+                if (!department && r !== "Division Lead") return <RoleChip key={r} name={r} on={on} onClick={toggleRole} />;
+                const [ids, setIds] = department ? [departmentIds, setDepartmentIds] : [divisionIds, setDivisionIds];
+                return (
+                  <ScopeChip
+                    key={r}
+                    name={r}
+                    noun={department ? "Departments" : "Divisions"}
+                    options={(department ? departments.data : divisions.data) ?? []}
+                    selected={ids}
+                    on={on}
+                    onToggleRole={toggleRole}
+                    onToggleScope={(id) => {
+                      setIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+                      setRoles((cur) => (cur.includes(r) ? cur : [...cur, r]));
+                    }}
+                    onRemove={() => setRoles((cur) => cur.filter((x) => x !== r))}
+                  />
+                );
+              })}
+            </div>
           </div>
-          {departmentRole && <SelectField label="Department" value={department} items={departments.data ?? []} onChange={setDepartment} placeholder="No department" emptyText="No departments" error={needsDepartment ? `A ${departmentRole} needs a department.` : undefined} />}
-          {isDivisionLead && <SelectField label="Division" value={division} items={divisions.data ?? []} onChange={setDivision} placeholder="Select a division" emptyText="No divisions" error={needsDivision ? "A Division Lead needs a division." : undefined} />}
+          {needsDepartment && <p className="text-[13px] leading-normal text-danger-fg">A {departmentRole} needs at least one department. Choose from the role chip above.</p>}
+          {needsDivision && <p className="text-[13px] leading-normal text-danger-fg">A Division Lead needs at least one division. Choose from the role chip above.</p>}
         </section>
 
         {creating ? (
