@@ -6,6 +6,11 @@ export interface Paginated<T> {
   pagination: { page: number; limit: number; total: number; pages: number };
 }
 
+export interface ScopeRef {
+  id: string;
+  name: string;
+}
+
 export interface UserListItem {
   id: string;
   first_name: string;
@@ -20,6 +25,9 @@ export interface UserListItem {
   /** Deprecated: the highest-priority role. Use `roles`. */
   global_role: RoleName | null;
   roles: RoleName[];
+  /** Departments and divisions the user's role grants are scoped to. */
+  departments: ScopeRef[];
+  divisions: ScopeRef[];
   department_id: string | null;
   department: string | null;
   division_id: string | null;
@@ -37,6 +45,8 @@ export interface UserDetail {
   global_role: RoleName | null;
   role_names: RoleName[];
   roles: RoleGrantRow[];
+  departments: ScopeRef[];
+  divisions: ScopeRef[];
   department_id: string | null;
   department: string | null;
   division_id: string | null;
@@ -53,7 +63,11 @@ export interface UpdateUserInput {
   /** Deprecated: single role. Use `globalRoles`. */
   globalRole?: RoleName | null;
   globalRoles?: RoleName[];
+  departmentIds?: string[];
+  divisionIds?: string[];
+  /** Deprecated: one department. Use `departmentIds`. */
   departmentId?: string | null;
+  /** Deprecated: one division. Use `divisionIds`. */
   divisionId?: string | null;
 }
 
@@ -65,7 +79,11 @@ export interface AdminCreateUserInput {
   /** Deprecated: single role. Use `globalRoles`. */
   globalRole?: RoleName | null;
   globalRoles?: RoleName[];
+  departmentIds?: string[];
+  divisionIds?: string[];
+  /** Deprecated: one department. Use `departmentIds`. */
   departmentId?: string | null;
+  /** Deprecated: one division. Use `divisionIds`. */
   divisionId?: string | null;
 }
 
@@ -97,6 +115,31 @@ export function wantedRoles(input: { globalRoles?: RoleName[]; globalRole?: Role
   if (input.globalRoles !== undefined) return [...new Set(input.globalRoles)];
   if (input.globalRole !== undefined) return input.globalRole ? [input.globalRole] : [];
   return undefined;
+}
+
+type ScopeInput = { globalRoles?: RoleName[]; globalRole?: RoleName | null; departmentIds?: string[]; departmentId?: string | null; divisionIds?: string[]; divisionId?: string | null };
+
+/** What a request asks for: roles, departments, divisions. undefined means leave that part alone. The deprecated single ids are one-item sets. */
+export function wantedScopes(input: ScopeInput) {
+  const one = (ids: string[] | undefined, id: string | null | undefined) => ids ?? (id === undefined ? undefined : id ? [id] : []);
+  return { roles: wantedRoles(input), departmentIds: one(input.departmentIds, input.departmentId), divisionIds: one(input.divisionIds, input.divisionId) };
+}
+
+export const DEPARTMENT_ROLE_NAMES = ['Risk Champion', 'Department Lead'];
+
+export interface GrantSpec {
+  role: RoleName;
+  departmentId: string | null;
+  divisionId: string | null;
+}
+
+/** One grant per role, repeated per department (Champion, Department Lead) or per division (Division Lead). A scoped role with no scope keeps one null-scoped grant, which sees nothing. */
+export function expandGrants(roles: RoleName[], departmentIds: string[], divisionIds: string[]): GrantSpec[] {
+  return [...new Set(roles)].flatMap((role): GrantSpec[] => {
+    if (DEPARTMENT_ROLE_NAMES.includes(role)) return (departmentIds.length ? departmentIds : [null]).map((departmentId) => ({ role, departmentId, divisionId: null }));
+    if (role === 'Division Lead') return (divisionIds.length ? divisionIds : [null]).map((divisionId) => ({ role, departmentId: null, divisionId }));
+    return [{ role, departmentId: null, divisionId: null }];
+  });
 }
 
 /** Deprecated single-role view for old clients: the most privileged role held. */
@@ -167,7 +210,7 @@ export class Users {
     const ids = rows.map((r) => r.id);
     const roleRows = ids.length
       ? await db('roles')
-          .select('user_id', 'role')
+          .select('user_id', 'role', 'department_id', 'division_id')
           .whereIn('user_id', ids)
           .andWhere({ scope_type: 'global' })
           .whereNull('revoked_at')
@@ -176,13 +219,21 @@ export class Users {
 
     const departments: { id: string; name: string }[] = await db('departments').select('id', 'name');
     const divisions: { id: string; name: string }[] = await db('divisions').select('id', 'name');
-    const users: UserListItem[] = rows.map((row) => ({
+    const refs = (list: { id: string; name: string }[], wanted: (string | null)[]): ScopeRef[] =>
+      [...new Set(wanted.filter((x): x is string => !!x))].flatMap((id) => list.filter((x) => x.id === id));
+    const users: UserListItem[] = rows.map((row) => {
+      const mine = roleRows.filter((r) => r.user_id === row.id);
+      const names = [...new Set(mine.map((r) => r.role as RoleName))];
+      return {
       ...row,
-      roles: roleRows.filter((r) => r.user_id === row.id).map((r) => r.role as RoleName),
-      global_role: primaryRole(roleRows.filter((r) => r.user_id === row.id).map((r) => r.role as RoleName)),
+      roles: names,
+      departments: refs(departments, mine.map((r) => r.department_id)),
+      divisions: refs(divisions, mine.map((r) => r.division_id)),
+      global_role: primaryRole(names),
       department: departments.find((d) => d.id === row.department_id)?.name ?? null,
       division: divisions.find((d) => d.id === row.division_id)?.name ?? null,
-    }));
+      };
+    });
 
     return {
       users,
@@ -201,15 +252,25 @@ export class Users {
     const division = user.division_id ? ((await db('divisions').where({ id: user.division_id }).first('name'))?.name ?? null) : null;
 
     const roles = await db('roles')
-      .select('attribute_id', 'user_id', 'role', 'scope_type', 'program_id', 'project_id', 'granted_by', 'granted_at')
+      .select('attribute_id', 'user_id', 'role', 'scope_type', 'program_id', 'project_id', 'department_id', 'division_id', 'granted_by', 'granted_at')
+      .orderBy('granted_at')
       .where({ user_id: id })
       .whereNull('revoked_at');
 
-    const names = roles.filter((r) => r.scope_type === 'global').map((r) => r.role as RoleName);
-    return { ...user, department, division, global_role: primaryRole(names), role_names: names, roles };
+    const names = [...new Set(roles.filter((r) => r.scope_type === 'global').map((r) => r.role as RoleName))];
+    const scoped = async (table: 'departments' | 'divisions', ids: (string | null)[]): Promise<ScopeRef[]> => {
+      const want = [...new Set(ids.filter((x): x is string => !!x))];
+      const found: ScopeRef[] = want.length ? await db(table).whereIn('id', want).select('id', 'name') : [];
+      return want.flatMap((w) => found.filter((f) => f.id === w));
+    };
+    const [departments, divisions] = await Promise.all([scoped('departments', roles.map((r) => r.department_id)), scoped('divisions', roles.map((r) => r.division_id))]);
+    return { ...user, department, division, global_role: primaryRole(names), role_names: names, roles, departments, divisions };
   }
 
   static async updateUser(id: string, input: UpdateUserInput, actorId: string): Promise<UserDetail | null> {
+    const current = await Users.getUserById(id);
+    if (!current) return null;
+    const want = wantedScopes(input);
     const patch: Record<string, unknown> = {};
     if (input.email !== undefined) patch.email = input.email;
     if (input.firstName !== undefined) patch.first_name = input.firstName;
@@ -217,12 +278,22 @@ export class Users {
     if (input.phone !== undefined) patch.phone_number = input.phone;
     if (input.departmentId !== undefined) patch.department_id = input.departmentId;
     if (input.divisionId !== undefined) patch.division_id = input.divisionId;
+    // The user's home department/division is display only; keep it inside their scope when they have one.
+    if (want.departmentIds?.length && !want.departmentIds.includes(current.department_id ?? '')) patch.department_id = want.departmentIds[0];
+    if (want.divisionIds?.length && !want.divisionIds.includes(current.division_id ?? '')) patch.division_id = want.divisionIds[0];
     if (Object.keys(patch).length) {
       patch.updated_at = db.fn.now();
       await db('users').where({ id }).update(patch);
     }
-    const wanted = wantedRoles(input);
-    if (wanted !== undefined) await Roles.setGlobalRoles(id, wanted, actorId);
+    if (want.roles !== undefined || want.departmentIds !== undefined || want.divisionIds !== undefined) {
+      await Roles.setRoleGrants(
+        id,
+        want.roles ?? current.role_names,
+        want.departmentIds ?? current.departments.map((d) => d.id),
+        want.divisionIds ?? current.divisions.map((d) => d.id),
+        actorId,
+      );
+    }
     return Users.getUserById(id);
   }
 
@@ -254,6 +325,7 @@ export class Users {
     actorId: string,
   ): Promise<UserDetail | null> {
     const id = randomUUID();
+    const want = wantedScopes(input);
     await db('users').insert({
       id,
       first_name: input.firstName,
@@ -262,13 +334,12 @@ export class Users {
       password_hash: passwordHash,
       username: input.email.split('@')[0],
       phone_number: input.phone ?? null,
-      department_id: input.departmentId ?? null,
-      division_id: input.divisionId ?? null,
+      department_id: want.departmentIds?.[0] ?? null,
+      division_id: want.divisionIds?.[0] ?? null,
       status: 'active',
       is_verified: false,
     });
-    const wanted = wantedRoles(input);
-    if (wanted?.length) await Roles.setGlobalRoles(id, wanted, actorId);
+    if (want.roles?.length) await Roles.setRoleGrants(id, want.roles, want.departmentIds ?? [], want.divisionIds ?? [], actorId);
     return Users.getUserById(id);
   }
 
@@ -368,6 +439,8 @@ export interface RoleGrant {
 }
 
 export interface RoleGrantRow extends RoleGrant {
+  department_id?: string | null;
+  division_id?: string | null;
   attribute_id: string;
   user_id: string;
   granted_by: string;
@@ -375,31 +448,33 @@ export interface RoleGrantRow extends RoleGrant {
 }
 
 export class Roles {
-  /** Makes the user's active global roles exactly `roles`. Only the difference is written, so a role that stays keeps its original grant date and grantor. */
-  static async setGlobalRoles(userId: string, roles: RoleName[], actorId: string): Promise<void> {
-    const wanted = [...new Set(roles)];
+  /**
+   * Makes the user's active grants exactly the roles expanded over their departments and divisions. Only the difference is
+   * written, so a grant that stays keeps its original date and grantor.
+   */
+  static async setRoleGrants(userId: string, roles: RoleName[], departmentIds: string[], divisionIds: string[], actorId: string): Promise<void> {
+    const key = (g: { role: string; departmentId: string | null; divisionId: string | null }) => `${g.role}|${g.departmentId ?? ''}|${g.divisionId ?? ''}`;
+    const wanted = expandGrants(roles, departmentIds, divisionIds);
     await db.transaction(async (trx) => {
-      const held: string[] = await trx('roles').where({ user_id: userId, scope_type: 'global' }).whereNull('revoked_at').pluck('role');
-      const removed = held.filter((r) => !wanted.includes(r));
-      const added = wanted.filter((r) => !held.includes(r));
+      const held: { attribute_id: string; role: string; department_id: string | null; division_id: string | null }[] = await trx('roles')
+        .where({ user_id: userId, scope_type: 'global' })
+        .whereNull('revoked_at')
+        .select('attribute_id', 'role', 'department_id', 'division_id');
+      const heldKeys = new Set(held.map((h) => key({ role: h.role, departmentId: h.department_id, divisionId: h.division_id })));
+      const wantedKeys = new Set(wanted.map(key));
+      const removed = held.filter((h) => !wantedKeys.has(key({ role: h.role, departmentId: h.department_id, divisionId: h.division_id }))).map((h) => h.attribute_id);
+      const added = wanted.filter((g) => !heldKeys.has(key(g)));
       if (removed.length) {
         await trx('roles')
-          .where({ user_id: userId, scope_type: 'global' })
-          .whereIn('role', removed)
-          .whereNull('revoked_at')
+          .whereIn('attribute_id', removed)
           .update({ revoked_by: actorId, revoked_at: trx.fn.now(), revoke_reason: 'Removed via admin role change' });
       }
       if (added.length) {
         await trx('roles').insert(
-          added.map((role) => ({ attribute_id: randomUUID(), user_id: userId, role, scope_type: 'global', program_id: null, project_id: null, granted_by: actorId })),
+          added.map((g) => ({ attribute_id: randomUUID(), user_id: userId, role: g.role, scope_type: 'global', program_id: null, project_id: null, department_id: g.departmentId, division_id: g.divisionId, granted_by: actorId })),
         );
       }
     });
-  }
-
-  /** @deprecated Use setGlobalRoles. */
-  static async setGlobalRole(userId: string, role: RoleName | null, actorId: string): Promise<void> {
-    return Roles.setGlobalRoles(userId, role ? [role] : [], actorId);
   }
 
   static async getRoles(userId: string): Promise<RoleGrant[]> {

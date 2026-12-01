@@ -18,15 +18,27 @@ router.get('/', async (req, res) => {
       res.status(404).json({ status: 'error', data: null, message: 'User not found' });
       return;
     }
+    // One row per grant: a role held for two departments appears twice, each with its own scope.
     const roles = await db('roles as r')
       .leftJoin('users as g', 'g.id', 'r.granted_by')
+      .leftJoin('departments as rd', 'rd.id', 'r.department_id')
+      .leftJoin('divisions as rv', 'rv.id', 'r.division_id')
       .where('r.user_id', id)
       .whereNull('r.revoked_at')
       .orderBy('r.granted_at')
-      .select('r.role', 'r.granted_at as since', db.raw(`nullif(trim(concat(g.first_name, ' ', g.last_name)), '') as "grantedBy"`));
+      .select(
+        'r.role',
+        'r.granted_at as since',
+        'r.department_id as departmentId',
+        'rd.name as department',
+        'r.division_id as divisionId',
+        'rv.name as division',
+        db.raw(`nullif(trim(concat(g.first_name, ' ', g.last_name)), '') as "grantedBy"`),
+      );
+    const unique = (xs: (string | null)[]) => [...new Set(xs.filter((x): x is string => !!x))];
     res.status(200).json({
       status: 'success',
-      data: { firstName: user.first_name, lastName: user.last_name, email: user.email, createdAt: user.created_at, avatarUrl: user.avatar_url, bannerUrl: user.banner_url, departmentId: user.departmentId, department: user.department, divisionId: user.divisionId, roles },
+      data: { firstName: user.first_name, lastName: user.last_name, email: user.email, createdAt: user.created_at, avatarUrl: user.avatar_url, bannerUrl: user.banner_url, departmentId: user.departmentId, department: user.department, divisionId: user.divisionId, departmentIds: unique(roles.map((r) => r.departmentId)), divisionIds: unique(roles.map((r) => r.divisionId)), roles },
       message: 'Profile retrieved successfully',
     });
   } catch (err) {

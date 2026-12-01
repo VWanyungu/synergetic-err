@@ -28,7 +28,7 @@ router.param('id', async (req, res, next, id) => {
     const division = await scopedDivision(req.user!.userId);
     if (!division) return next();
     if (req.method !== 'GET') throw new HttpError(403, 'Your role is read-only.');
-    if (!/^[0-9a-f-]{36}$/i.test(id) || !(await db('risk_divisions').where({ risk_id: id, division_id: division }).first('risk_id')))
+    if (!/^[0-9a-f-]{36}$/i.test(id) || !(await db('risk_divisions').where({ risk_id: id }).whereIn('division_id', division).first('risk_id')))
       throw new HttpError(403, 'This risk does not affect your division.');
     next();
   } catch (err) {
@@ -44,20 +44,18 @@ function check<T>(schema: Joi.Schema, value: unknown): T {
 const roleLabel = (roles: string[]) =>
   roles.includes('Risk Officer') ? 'Risk Officer' : roles.includes('Department Lead') ? 'Department Lead' : roles.includes('Risk Champion') ? 'Risk Champion' : roles.includes('Division Lead') ? 'Division Lead' : roles.includes('Admin') ? 'Admin' : null;
 
-type Viewer = { id: string; roles: string[]; departmentId: string | null };
+type Viewer = { id: string; roles: string[]; departmentIds: string[] };
 async function viewer(req: express.Request): Promise<Viewer> {
   const id = req.user!.userId;
-  const [u, roles] = await Promise.all([
-    db('users').where({ id }).first('department_id'),
-    db('roles').where({ user_id: id }).whereNull('revoked_at').pluck('role'),
-  ]);
-  return { id, roles, departmentId: u?.department_id ?? null };
+  const grants: { role: string; department_id: string | null }[] = await db('roles').where({ user_id: id }).whereNull('revoked_at').select('role', 'department_id');
+  const departmentIds = grants.filter((g) => DEPARTMENT_ROLES.includes(g.role) && g.department_id).map((g) => g.department_id!);
+  return { id, roles: grants.map((g) => g.role), departmentIds };
 }
 
 // Edit, transfer, close and archive share one rule (FR-SCORE-003): Admin and Risk Officer anywhere,
 // a Risk Champion or Department Lead only in their own department. A transferred risk therefore turns read-only for its old department.
 const canEdit = (v: Viewer, departmentId: string) =>
-  v.roles.includes('Admin') || v.roles.includes('Risk Officer') || (v.roles.some((r) => DEPARTMENT_ROLES.includes(r)) && v.departmentId === departmentId);
+  v.roles.includes('Admin') || v.roles.includes('Risk Officer') || (v.departmentIds.includes(departmentId));
 
 async function loadRisk(id: string) {
   const risk = await db('risks').where({ id }).first();

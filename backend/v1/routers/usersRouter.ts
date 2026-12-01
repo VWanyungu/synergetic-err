@@ -1,6 +1,6 @@
 import express from 'express';
 import db from '../database/dbSetup.js';
-import { Users, Tokens, AccessRoles, wantedRoles } from '../database/utils/database.js';
+import { Users, Tokens, AccessRoles, wantedScopes } from '../database/utils/database.js';
 import type { AdminCreateUserInput, UpdateUserInput } from '../database/utils/database.js';
 import { Cache } from '../database/utils/cache.js';
 import authorize from '../middlewares/authorize.js';
@@ -29,13 +29,15 @@ async function forbidden(req: express.Request, targetId: string): Promise<string
   return null;
 }
 
-/** What the role set needs in order to be usable, or null when it is fine. Department roles live in one department, a Division Lead in one division; a user may need both. */
-export function roleNeeds(roles: string[], departmentId: string | null | undefined, divisionId: string | null | undefined): string | null {
+/** What the role set needs in order to be usable, or null when it is fine. Department roles need a department, a Division Lead a division; one person may hold several of each. */
+export function roleNeeds(roles: string[], departmentIds: string[], divisionIds: string[]): string | null {
   const dept = roles.find((r) => r === 'Risk Champion' || r === 'Department Lead');
-  if (dept && !departmentId) return `A ${dept} needs a department.`;
-  if (roles.includes('Division Lead') && !divisionId) return 'A Division Lead needs a division.';
+  if (dept && departmentIds.length === 0) return `A ${dept} needs at least one department.`;
+  if (roles.includes('Division Lead') && divisionIds.length === 0) return 'A Division Lead needs at least one division.';
   return null;
 }
+
+const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
 
 /** Ends every session of a user: refresh tokens are deleted and the access token cut-off moves to now. */
 async function revokeSessions(id: string): Promise<Date | null> {
@@ -136,12 +138,13 @@ router.post('/', canWrite, async (req, res) => {
     return;
   }
   const input = value as AdminCreateUserInput;
-  const wanted = wantedRoles(input) ?? [];
+  const want = wantedScopes(input);
+  const wanted = want.roles ?? [];
   if (!(await areGrantable(wanted))) {
     res.status(400).json({ status: 'error', data: null, message: 'Unknown or inactive role' });
     return;
   }
-  const denied = !actorIsAdmin(req) && wanted.includes('Admin') ? 'Only an Admin can create an Admin.' : roleNeeds(wanted, input.departmentId, input.divisionId);
+  const denied = !actorIsAdmin(req) && wanted.includes('Admin') ? 'Only an Admin can create an Admin.' : roleNeeds(wanted, want.departmentIds ?? [], want.divisionIds ?? []);
   if (denied) {
     res.status(denied.startsWith('Only') ? 403 : 400).json({ status: 'error', data: null, message: denied });
     return;
@@ -169,7 +172,8 @@ router.put('/:id', canWrite, async (req, res) => {
     res.status(400).json({ status: 'error', data: null, message: body.error.message });
     return;
   }
-  const requested = wantedRoles(body.value as UpdateUserInput);
+  const want = wantedScopes(body.value as UpdateUserInput);
+  const requested = want.roles;
   if (!(await areGrantable(requested))) {
     res.status(400).json({ status: 'error', data: null, message: 'Unknown or inactive role' });
     return;
@@ -199,18 +203,19 @@ router.put('/:id', canWrite, async (req, res) => {
         return;
       }
     }
-    // A Risk Champion works inside one department, so they cannot be left without one.
+    // A department role works inside departments, so it cannot be left without one; likewise a Division Lead and divisions.
     const roles = requested ?? current.role_names;
-    const department = input.departmentId !== undefined ? input.departmentId : current.department_id;
-    const division = input.divisionId !== undefined ? input.divisionId : current.division_id;
-    const needs = roleNeeds(roles, department, division);
+    const departmentIds = want.departmentIds ?? current.departments.map((d) => d.id);
+    const divisionIds = want.divisionIds ?? current.divisions.map((d) => d.id);
+    const needs = roleNeeds(roles, departmentIds, divisionIds);
     if (needs) {
       res.status(400).json({ status: 'error', data: null, message: needs });
       return;
     }
     const user = await Users.updateUser(id, input, req.user!.userId);
     // Roles travel inside the sign-in token, so a changed role or department only takes effect after signing in again.
-    if (emailChanged || (requested !== undefined && (requested.length !== current.role_names.length || requested.some((r) => !current.role_names.includes(r)))) || (input.departmentId !== undefined && input.departmentId !== current.department_id) || (input.divisionId !== undefined && input.divisionId !== current.division_id)) await revokeSessions(id);
+    const grantsChanged = !sameSet(roles, current.role_names) || !sameSet(departmentIds, current.departments.map((d) => d.id)) || !sameSet(divisionIds, current.divisions.map((d) => d.id));
+    if (emailChanged || grantsChanged) await revokeSessions(id);
     res.status(200).json({ status: 'success', data: { user }, message: 'User updated' });
   } catch (err) {
     sendRouteError(res, err);
