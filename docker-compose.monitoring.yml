@@ -43,12 +43,13 @@ services:
     networks: [monitoring]
 
   cadvisor:
-    image: gcr.io/cadvisor/cadvisor:v0.52.1
+    image: ghcr.io/google/cadvisor:v0.61.1
     restart: unless-stopped
     # privileged + /dev/kmsg + /dev/disk are what cAdvisor needs to name containers; without them dashboards get series with no name/image.
     privileged: true
     devices: [/dev/kmsg]
-    command: [--docker_only=true]
+    # Docker's containerd image store has no layerdb mount-id files; v0.52 could not name containers on it, newer cAdvisor asks containerd instead.
+    command: [--docker_only=true, --containerd=/var/run/containerd/containerd.sock]
     volumes:
       - /:/rootfs:ro
       - /var/run:/var/run:ro
