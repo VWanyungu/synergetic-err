@@ -89,11 +89,12 @@ export default function NewRiskPage() {
     if (me && !getValues("ownerId")) setValue("ownerId", me);
   }, [me, getValues, setValue]);
 
-  // A Risk Champion's department is fixed to their own.
-  const own = options.data?.scopedDepartmentId;
+  // A Risk Champion can only pick their own departments; with one, it is fixed.
+  const own = options.data?.scopedDepartmentIds;
+  const onlyOne = own?.length === 1 ? own[0] : undefined;
   useEffect(() => {
-    if (own) setValue("departmentId", own);
-  }, [own, setValue]);
+    if (onlyOne) setValue("departmentId", onlyOne);
+  }, [onlyOne, setValue]);
 
   const departmentId = useWatch({ control, name: "departmentId" });
   const failed = Object.keys(errors).length;
@@ -170,7 +171,7 @@ export default function NewRiskPage() {
             )} />
             <Row>
               <Controller name="departmentId" control={control} render={({ field }) => (
-                <SelectField label="Department *" value={field.value} items={own ? (departments.data ?? []).filter((d) => d.id === own) : (departments.data ?? [])} onChange={field.onChange}
+                <SelectField label="Department *" value={field.value} items={own ? (departments.data ?? []).filter((d) => own.includes(d.id)) : (departments.data ?? [])} onChange={field.onChange}
                   placeholder="Select a department" emptyText="No departments yet" error={errors.departmentId?.message} />
               )} />
               <Controller name="ownerId" control={control} render={({ field }) => (

@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/risk-detail/ui";
 import { MAX_IMAGE_BYTES, useMe, useUploadProfileImage } from "@/hooks/queries/use-me";
 import { fmtDate } from "@/lib/risk-detail";
 
-const HEAD = "text-[11px] font-medium uppercase leading-[1.3] tracking-[0.66px] text-placeholder";
+const HEAD = "text-[12px] font-medium leading-[1.3] text-placeholder";
 // Admin and Risk Officer work across every department; a Risk Champion within their own.
 const WHOLE_ORG = ["Admin", "Risk Officer"];
 
@@ -43,7 +43,7 @@ export default function ProfilePage() {
   const u = me.data;
   const name = `${u.firstName} ${u.lastName}`.trim() || u.email;
   const initials = (`${u.firstName[0] ?? ""}${u.lastName[0] ?? ""}` || u.email.slice(0, 2)).toUpperCase();
-  const scope = (role: string) => (WHOLE_ORG.includes(role) ? "All departments" : (u.department ?? "No department set"));
+  const scope = (r: (typeof u.roles)[number]) => (WHOLE_ORG.includes(r.role) ? "All departments" : (r.department ?? r.division ?? "No department set"));
 
   return (
     // The page gutter is 24px a side; at full width the card runs the whole 1200px.
@@ -75,15 +75,10 @@ export default function ProfilePage() {
         <div className="flex w-full shrink-0 flex-col gap-4 pt-14 sm:pt-[76px] lg:w-[300px]">
           <div className="flex flex-col gap-1">
             <h1 className="text-[22px] font-semibold leading-[1.3] tracking-[-0.33px]">{name}</h1>
-            <p className="text-[14px] leading-normal text-ink-muted">{u.roles[0]?.role ?? "No role assigned"}</p>
+            <p className="break-all text-[14px] leading-normal text-ink-muted">{u.email}</p>
           </div>
-          <p className="break-all text-[14px] leading-normal">{u.email}</p>
           <div className="h-px w-full bg-line" />
           <dl className="flex flex-col gap-3 text-[13px] leading-normal">
-            <div>
-              <dt className={HEAD}>Department</dt>
-              <dd className="mt-1">{u.department ?? "None"}</dd>
-            </div>
             <div>
               <dt className={HEAD}>Member since</dt>
               <dd className="mt-1">{fmtDate(u.createdAt)}</dd>
@@ -92,10 +87,7 @@ export default function ProfilePage() {
         </div>
 
         <div className="flex min-w-0 flex-1 flex-col gap-5 lg:pt-[76px]">
-          <div className="flex flex-col gap-1">
-            <h2 className="text-[18px] font-semibold leading-[1.3] tracking-[-0.27px]">My access</h2>
-            <p className="text-[13px] leading-normal text-ink-muted">Only an Admin can change this.</p>
-          </div>
+          <h2 className="text-[18px] font-semibold leading-[1.3] tracking-[-0.27px]">My access</h2>
           <div className="overflow-x-auto">
             <div className="min-w-[520px]">
               <div className="grid grid-cols-[1.2fr_1.4fr_1fr_1fr] gap-4 py-2">
@@ -103,9 +95,9 @@ export default function ProfilePage() {
               </div>
               {u.roles.length === 0 && <p className="border-t border-line py-3 text-[13px] text-ink-muted">No roles assigned.</p>}
               {u.roles.map((r) => (
-                <div key={r.role} className="grid grid-cols-[1.2fr_1.4fr_1fr_1fr] gap-4 border-t border-line py-3 text-[13px] leading-normal">
+                <div key={`${r.role}-${r.departmentId ?? r.divisionId ?? ""}`} className="grid grid-cols-[1.2fr_1.4fr_1fr_1fr] gap-4 border-t border-line py-3 text-[13px] leading-normal">
                   <span className="font-medium">{r.role}</span>
-                  <span>{scope(r.role)}</span>
+                  <span>{scope(r)}</span>
                   <span className="text-ink-muted">{r.grantedBy ?? "—"}</span>
                   <span className="text-ink-muted">{fmtDate(r.since)}</span>
                 </div>

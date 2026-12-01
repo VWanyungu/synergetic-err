@@ -1,7 +1,7 @@
 import express from 'express';
 import db from '../database/dbSetup.js';
-import { Users, Tokens, AccessRoles } from '../database/utils/database.js';
-import type { AdminCreateUserInput, UpdateUserInput, RoleName } from '../database/utils/database.js';
+import { Users, Tokens, AccessRoles, wantedScopes } from '../database/utils/database.js';
+import type { AdminCreateUserInput, UpdateUserInput } from '../database/utils/database.js';
 import { Cache } from '../database/utils/cache.js';
 import authorize from '../middlewares/authorize.js';
 import { SEED_PASSWORD_HASH } from '../seeds/01_users.js';
@@ -12,6 +12,7 @@ import {
   adminCreateUserSchema,
   updateUserSchema,
   setUserStatusSchema,
+  setForcePasswordResetSchema,
 } from '../utils/validation.js';
 
 const router = express.Router();
@@ -29,12 +30,15 @@ async function forbidden(req: express.Request, targetId: string): Promise<string
   return null;
 }
 
-/** What a role needs in order to be usable, or null when it is fine. Department roles live in one department, a Division Lead in one division. */
-function roleNeeds(role: string | null | undefined, departmentId: string | null | undefined, divisionId: string | null | undefined): string | null {
-  if ((role === 'Risk Champion' || role === 'Department Lead') && !departmentId) return `A ${role} needs a department.`;
-  if (role === 'Division Lead' && !divisionId) return 'A Division Lead needs a division.';
+/** What the role set needs in order to be usable, or null when it is fine. Department roles need a department, a Division Lead a division; one person may hold several of each. */
+export function roleNeeds(roles: string[], departmentIds: string[], divisionIds: string[]): string | null {
+  const dept = roles.find((r) => r === 'Risk Champion' || r === 'Department Lead');
+  if (dept && departmentIds.length === 0) return `A ${dept} needs at least one department.`;
+  if (roles.includes('Division Lead') && divisionIds.length === 0) return 'A Division Lead needs at least one division.';
   return null;
 }
+
+const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
 
 /** Ends every session of a user: refresh tokens are deleted and the access token cut-off moves to now. */
 async function revokeSessions(id: string): Promise<Date | null> {
@@ -45,11 +49,10 @@ async function revokeSessions(id: string): Promise<Date | null> {
   return invalidatedAt;
 }
 
-/** Global role must be a currently-active entry in the access_role catalog. */
-async function isGrantableRole(role: string | null | undefined): Promise<boolean> {
-  if (!role) return true;
-  const accessRole = await AccessRoles.getByName(role);
-  return !!accessRole && accessRole.is_active;
+/** Every role must be a currently-active entry in the access_role catalog. */
+async function areGrantable(roles: string[] | undefined): Promise<boolean> {
+  const found = await Promise.all((roles ?? []).map((r) => AccessRoles.getByName(r)));
+  return found.every((r) => !!r && r.is_active);
 }
 
 router.get('/', canRead, async (req, res) => {
@@ -128,19 +131,25 @@ router.get('/:id', canRead, async (req, res) => {
 });
 
 // Admin-created user — no password field in the UI, so we set the seed default password.
-// The user signs in with it and resets it via the existing forgot-password flow.
+// They are flagged must_reset_password and have to choose their own at first sign-in.
 router.post('/', canWrite, async (req, res) => {
   const { error, value } = adminCreateUserSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
   if (error) {
     res.status(400).json({ status: 'error', data: null, message: error.message });
     return;
   }
-  if (!(await isGrantableRole((value as AdminCreateUserInput).globalRole as RoleName | null))) {
+  const input = value as AdminCreateUserInput;
+  const want = wantedScopes(input);
+  const wanted = want.roles ?? [];
+  if (wanted.length === 0) {
+    res.status(400).json({ status: 'error', data: null, message: 'Assign at least one role.' });
+    return;
+  }
+  if (!(await areGrantable(wanted))) {
     res.status(400).json({ status: 'error', data: null, message: 'Unknown or inactive role' });
     return;
   }
-  const input = value as AdminCreateUserInput;
-  const denied = !actorIsAdmin(req) && input.globalRole === 'Admin' ? 'Only an Admin can create an Admin.' : roleNeeds(input.globalRole, input.departmentId, input.divisionId);
+  const denied = !actorIsAdmin(req) && wanted.includes('Admin') ? 'Only an Admin can create an Admin.' : roleNeeds(wanted, want.departmentIds ?? [], want.divisionIds ?? []);
   if (denied) {
     res.status(denied.startsWith('Only') ? 403 : 400).json({ status: 'error', data: null, message: denied });
     return;
@@ -168,7 +177,9 @@ router.put('/:id', canWrite, async (req, res) => {
     res.status(400).json({ status: 'error', data: null, message: body.error.message });
     return;
   }
-  if (!(await isGrantableRole((body.value as UpdateUserInput).globalRole as RoleName | null))) {
+  const want = wantedScopes(body.value as UpdateUserInput);
+  const requested = want.roles;
+  if (!(await areGrantable(requested))) {
     res.status(400).json({ status: 'error', data: null, message: 'Unknown or inactive role' });
     return;
   }
@@ -180,7 +191,7 @@ router.put('/:id', canWrite, async (req, res) => {
       res.status(404).json({ status: 'error', data: null, message: 'User not found' });
       return;
     }
-    const denied = (await forbidden(req, id)) ?? (!actorIsAdmin(req) && input.globalRole === 'Admin' ? 'Only an Admin can make someone an Admin.' : null);
+    const denied = (await forbidden(req, id)) ?? (!actorIsAdmin(req) && requested?.includes('Admin') ? 'Only an Admin can make someone an Admin.' : null);
     if (denied) {
       res.status(403).json({ status: 'error', data: null, message: denied });
       return;
@@ -197,18 +208,19 @@ router.put('/:id', canWrite, async (req, res) => {
         return;
       }
     }
-    // A Risk Champion works inside one department, so they cannot be left without one.
-    const role = input.globalRole !== undefined ? input.globalRole : current.global_role;
-    const department = input.departmentId !== undefined ? input.departmentId : current.department_id;
-    const division = input.divisionId !== undefined ? input.divisionId : current.division_id;
-    const needs = roleNeeds(role, department, division);
+    // A department role works inside departments, so it cannot be left without one; likewise a Division Lead and divisions.
+    const roles = requested ?? current.role_names;
+    const departmentIds = want.departmentIds ?? current.departments.map((d) => d.id);
+    const divisionIds = want.divisionIds ?? current.divisions.map((d) => d.id);
+    const needs = roleNeeds(roles, departmentIds, divisionIds);
     if (needs) {
       res.status(400).json({ status: 'error', data: null, message: needs });
       return;
     }
     const user = await Users.updateUser(id, input, req.user!.userId);
     // Roles travel inside the sign-in token, so a changed role or department only takes effect after signing in again.
-    if (emailChanged || (input.globalRole !== undefined && input.globalRole !== current.global_role) || (input.departmentId !== undefined && input.departmentId !== current.department_id) || (input.divisionId !== undefined && input.divisionId !== current.division_id)) await revokeSessions(id);
+    const grantsChanged = !sameSet(roles, current.role_names) || !sameSet(departmentIds, current.departments.map((d) => d.id)) || !sameSet(divisionIds, current.divisions.map((d) => d.id));
+    if (emailChanged || grantsChanged) await revokeSessions(id);
     res.status(200).json({ status: 'success', data: { user }, message: 'User updated' });
   } catch (err) {
     sendRouteError(res, err);
@@ -241,6 +253,33 @@ router.patch('/:id/status', canWrite, async (req, res) => {
       return;
     }
     res.status(200).json({ status: 'success', data: { user }, message: 'User status updated' });
+  } catch (err) {
+    sendRouteError(res, err);
+  }
+});
+
+// Makes the user choose a new password at next sign-in. Turning it on also signs them out so it applies now.
+router.patch('/:id/force-password-reset', canWrite, async (req, res) => {
+  const params = userIdParamSchema.validate(req.params);
+  const body = setForcePasswordResetSchema.validate(req.body ?? {});
+  if (params.error || body.error) {
+    res.status(400).json({ status: 'error', data: null, message: (params.error ?? body.error)!.message });
+    return;
+  }
+  try {
+    const id = (params.value as { id: string }).id;
+    const denied = await forbidden(req, id);
+    if (denied) {
+      res.status(403).json({ status: 'error', data: null, message: denied });
+      return;
+    }
+    const user = await Users.setMustResetPassword(id, body.value.value);
+    if (!user) {
+      res.status(404).json({ status: 'error', data: null, message: 'User not found' });
+      return;
+    }
+    if (body.value.value) await revokeSessions(id);
+    res.status(200).json({ status: 'success', data: { user }, message: 'Password reset requirement updated' });
   } catch (err) {
     sendRouteError(res, err);
   }

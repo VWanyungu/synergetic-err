@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronRight, Plus, Search, Users } from "lucide-react";
 import { Alert } from "@/components/auth/auth-ui";
+import { RolePopover, hasRoleDetail } from "@/components/admin/role-popover";
 import { UserPanel } from "@/components/admin/user-panel";
 import { Avatar, Skeleton } from "@/components/risk-detail/ui";
 import { Dropdown } from "@/components/ui/dropdown";
@@ -16,6 +17,17 @@ import { cn } from "@/lib/utils";
 
 const ROLES = [{ id: "", name: "All roles" }, { id: "Admin", name: "Admin" }, { id: "Risk Officer", name: "Risk Officer" }, { id: "Department Lead", name: "Department Lead" }, { id: "Risk Champion", name: "Risk Champion" }, { id: "Division Lead", name: "Division Lead" }];
 const STATUSES = [{ id: "", name: "Any status" }, { id: "active", name: "Active" }, { id: "deactivated", name: "Deactivated" }];
+/** The first role as a badge, with how many more there are below it. */
+const badges = (u: UserRow) => (
+  <>
+    <span className={cn("rounded-full px-2.5 py-0.5 text-[12px] font-medium", ROLE_STYLE[u.roles[0]!])}>{u.roles[0]}</span>
+    {u.roles.length > 1 && <span className="rounded-full bg-subtle px-2 py-0.5 text-[12px] font-medium text-ink-muted">+{u.roles.length - 1}</span>}
+  </>
+);
+
+/** The departments and divisions a user's roles are scoped to, as one line. */
+const scopeNames = (u: UserRow) => [...u.departments, ...u.divisions].map((x) => x.name).join(", ");
+
 const ROLE_STYLE: Record<RoleName, string> = { Admin: "bg-brand-bg text-brand-text-muted", "Risk Officer": "bg-info-bg text-info-fg", "Risk Champion": "bg-subtle text-ink-muted", "Department Lead": "bg-subtle text-ink-muted", "Division Lead": "bg-warning-bg text-warning-fg" };
 const GRID = "grid grid-cols-[minmax(0,1.6fr)_150px_minmax(0,1fr)_110px_120px_16px] items-center gap-4 px-4";
 const HEAD = "text-[11px] font-medium uppercase leading-[1.3] tracking-[0.66px] text-placeholder";
@@ -113,7 +125,10 @@ export default function AdminPage() {
                     <Avatar name={`${u.first_name} ${u.last_name}`.trim()} size="md" />
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className={cn("truncate text-[15px] font-medium leading-[1.4]", u.status === "deactivated" && "text-ink-muted line-through")}>{u.first_name} {u.last_name}</span>
-                      <span className="truncate text-[13px] leading-normal text-ink-muted">{u.global_role ?? "No role"} · {u.division ?? u.department ?? "No scope"}</span>
+                      <span className="flex items-center gap-1.5 truncate text-[13px] leading-normal text-ink-muted">
+                        {u.roles[0] ? (hasRoleDetail(u) ? <RolePopover user={u} className="inline-flex items-center gap-1.5 py-1">{badges(u)}</RolePopover> : badges(u)) : "No role"}
+                        <span className="truncate">· {scopeNames(u) || "No scope"}</span>
+                      </span>
                     </span>
                     <ChevronRight className="size-4 shrink-0 text-ink-muted" aria-hidden />
                   </button>
@@ -133,8 +148,8 @@ export default function AdminPage() {
                           <span className="truncate text-[13px] leading-normal text-ink-muted">{u.email}</span>
                         </span>
                       </span>
-                      <span>{u.global_role ? <span className={cn("rounded-full px-2.5 py-0.5 text-[12px] font-medium", ROLE_STYLE[u.global_role])}>{u.global_role}</span> : <span className="text-[13px] text-placeholder">No role</span>}</span>
-                      <span className="truncate text-[14px]">{u.division ?? u.department ?? <span className="text-placeholder">None</span>}</span>
+                      <span className="flex flex-col items-start gap-1">{u.roles[0] ? (hasRoleDetail(u) ? <RolePopover user={u} className="flex flex-col items-start gap-1">{badges(u)}</RolePopover> : badges(u)) : <span className="text-[13px] text-placeholder">No role</span>}</span>
+                      <span className="truncate text-[14px]" title={scopeNames(u)}>{scopeNames(u) || <span className="text-placeholder">None</span>}</span>
                       <span className={cn("w-max rounded-full px-2.5 py-0.5 text-[12px] font-medium", u.status === "active" ? "bg-success-bg text-success-fg" : "bg-danger-bg text-danger-fg")}>{u.status === "active" ? "Active" : "Deactivated"}</span>
                       <span className="text-[13px] text-ink-muted">{u.last_login ? fmtDate(u.last_login) : "Never"}</span>
                       <ChevronRight className="size-4 text-ink-muted" aria-hidden />

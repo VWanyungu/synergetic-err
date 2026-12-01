@@ -1,50 +1,72 @@
 import db from '../database/dbSetup.js';
 
-/** Matches no department, so a champion without one is scoped to nothing. */
-const NO_DEPARTMENT = '00000000-0000-0000-0000-000000000000';
-
-/** Roles that work inside one department. A Department Lead has exactly a Risk Champion's permissions. */
+/** Roles that work inside departments. A Department Lead has exactly a Risk Champion's permissions. */
 export const DEPARTMENT_ROLES = ['Risk Champion', 'Department Lead'];
 
-/**
- * The one department a user is limited to, or null for everyone else. Admin and Risk Officer see every
- * department; a Risk Champion or Department Lead only their own.
- */
-export async function scopedDepartment(userId: string): Promise<string | null> {
-  const [user, roles] = await Promise.all([
-    db('users').where({ id: userId }).first('department_id'),
-    db('roles').where({ user_id: userId }).whereNull('revoked_at').pluck('role'),
-  ]);
-  const unrestricted = roles.includes('Admin') || roles.includes('Risk Officer');
-  // A champion with no department must see nothing, never everything.
-  return !unrestricted && roles.some((r) => DEPARTMENT_ROLES.includes(r)) ? (user?.department_id ?? NO_DEPARTMENT) : null;
-}
-
-/**
- * The one division a Division Lead may look at, or null for everyone else. A Division Lead is read-only and sees only the risks
- * affecting their division; one with no division sees nothing.
- */
-export async function scopedDivision(userId: string): Promise<string | null> {
-  const [user, roles] = await Promise.all([
-    db('users').where({ id: userId }).first('division_id'),
-    db('roles').where({ user_id: userId }).whereNull('revoked_at').pluck('role'),
-  ]);
-  const unrestricted = roles.some((r) => ['Admin', 'Risk Officer', ...DEPARTMENT_ROLES].includes(r));
-  return !unrestricted && roles.includes('Division Lead') ? (user?.division_id ?? NO_DEPARTMENT) : null;
-}
-
-/** Both scopes from a single user and roles lookup (the register needs both; calling the two functions above reads them twice). */
-export async function scopes(userId: string): Promise<{ department: string | null; division: string | null }> {
-  const [user, roles] = await Promise.all([
-    db('users').where({ id: userId }).first('department_id', 'division_id'),
-    db('roles').where({ user_id: userId }).whereNull('revoked_at').pluck('role'),
-  ]);
-  const inDepartment = !roles.includes('Admin') && !roles.includes('Risk Officer');
-  const departmentRole = roles.some((r) => DEPARTMENT_ROLES.includes(r));
+/** What a user's active role grants add up to. Department roles scope to departments, Division Lead to divisions. */
+async function load(userId: string) {
+  const rows: { role: string; department_id: string | null; division_id: string | null }[] = await db('roles')
+    .where({ user_id: userId })
+    .whereNull('revoked_at')
+    .select('role', 'department_id', 'division_id');
+  const has = (names: string[]) => rows.some((r) => names.includes(r.role));
+  const ids = (names: string[], col: 'department_id' | 'division_id') => [...new Set(rows.filter((r) => names.includes(r.role)).map((r) => r[col]).filter((x): x is string => !!x))];
   return {
-    department: inDepartment && departmentRole ? (user?.department_id ?? NO_DEPARTMENT) : null,
-    division: inDepartment && !departmentRole && roles.includes('Division Lead') ? (user?.division_id ?? NO_DEPARTMENT) : null,
+    unrestricted: has(['Admin', 'Risk Officer']),
+    departmentRole: has(DEPARTMENT_ROLES),
+    divisionLead: has(['Division Lead']),
+    departments: ids(DEPARTMENT_ROLES, 'department_id'),
+    divisions: ids(['Division Lead'], 'division_id'),
   };
+}
+
+/**
+ * The departments a user is limited to, or null for everyone else. Admin and Risk Officer see every department; a Risk Champion or
+ * Department Lead only the ones they hold a grant for. An empty list means a department role with no department: it sees nothing.
+ */
+export async function scopedDepartment(userId: string): Promise<string[] | null> {
+  const s = await load(userId);
+  return !s.unrestricted && s.departmentRole ? s.departments : null;
+}
+
+/**
+ * The divisions a Division Lead may look at, or null for everyone else. A Division Lead is read-only and sees only the risks
+ * affecting their divisions; one with none sees nothing.
+ */
+export async function scopedDivision(userId: string): Promise<string[] | null> {
+  const s = await load(userId);
+  return !s.unrestricted && !s.departmentRole && s.divisionLead ? s.divisions : null;
+}
+
+/**
+ * Both scopes from a single lookup (the register needs both). `alsoDivisions` is for someone who is both a department role and a
+ * Division Lead: they see the union of their departments' risks and their divisions', and stay editable only in their departments.
+ */
+export async function scopes(userId: string): Promise<{ departments: string[] | null; divisions: string[] | null; alsoDivisions: string[] | null }> {
+  const s = await load(userId);
+  const restricted = !s.unrestricted;
+  return {
+    departments: restricted && s.departmentRole ? s.departments : null,
+    divisions: restricted && !s.departmentRole && s.divisionLead ? s.divisions : null,
+    alsoDivisions: restricted && s.departmentRole && s.divisionLead ? s.divisions : null,
+  };
+}
+
+/**
+ * Which divisions the division register may list: every one (Admin, Risk Officer, or no role), only the user's own (any Division Lead),
+ * or none (a Risk Champion or Department Lead who is not also a Division Lead).
+ */
+export async function divisionListScope(userId: string): Promise<{ all: true } | { none: true } | { only: string[] }> {
+  const s = await load(userId);
+  if (s.unrestricted) return { all: true };
+  if (s.divisionLead) return { only: s.divisions };
+  return s.departmentRole ? { none: true } : { all: true };
+}
+
+/** The departments a request covers: a restricted user's own, narrowed to the one they asked for when it is theirs; anyone else's pick or everything (undefined). */
+export function pickDepartments(own: string[] | null, requested: string | undefined): string[] | undefined {
+  if (own) return requested && own.includes(requested) ? [requested] : own;
+  return requested ? [requested] : undefined;
 }
 
 /** Express guard: a Division Lead gets a 403 here (dashboard, reports, heat map and so on are not theirs). */

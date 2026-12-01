@@ -6,7 +6,7 @@ export interface FormOptions {
   owners: { id: string; name: string }[];
   currentUserId: string | null;
   /** Set for a Risk Champion: the only department they can log risks in. */
-  scopedDepartmentId: string | null;
+  scopedDepartmentIds: string[] | null;
 }
 
 export interface NewRisk {

@@ -10,6 +10,7 @@ export interface LoginResult {
   firstName: string;
   email: string;
   role: string[];
+  mustResetPassword: boolean;
 }
 
 interface AuthContextValue {

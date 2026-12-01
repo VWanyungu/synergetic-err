@@ -11,7 +11,7 @@ import { ICONS } from "@/components/registers/registers-view";
 import { useDivisions, useRegisters } from "@/hooks/queries/use-registers";
 import { useUnreadCount } from "@/hooks/queries/use-notifications";
 import { useMe } from "@/hooks/queries/use-me";
-import { isDivisionLead } from "@/lib/roles";
+import { divisionAccess, divisionHome, isDivisionLead } from "@/lib/roles";
 import { useAuth } from "@/contexts/auth-context";
 import { cn } from "@/lib/utils";
 
@@ -62,6 +62,7 @@ export function Navbar() {
   const { toggle: toggleTheme } = useTheme();
   const me = useMe();
   const divisionLead = !!me.data && isDivisionLead(me.data.roles.map((r) => r.role));
+  const hideDivisions = !!me.data && divisionAccess(me.data.roles.map((r) => r.role)) === "none";
   const count = useUnreadCount().data ?? 0;
   const registers = useRegisters();
   const divisions = useDivisions();
@@ -84,8 +85,8 @@ export function Navbar() {
         <Image src="/synergetic-logo.png" alt="Synergetic" width={106} height={45} priority />
       </Link>
       <nav className="ml-4 hidden items-center gap-1 lg:flex">
-        {/* A Division Lead has one place to go: their division's register. */}
-        {divisionLead && me.data?.divisionId ? link(`/risks/division/${me.data.divisionId}`, "My division", pathname.startsWith("/risks")) : (
+        {/* A Division Lead has one place to go: their divisions' registers. */}
+        {divisionLead && me.data?.divisionIds.length ? link(divisionHome(me.data.divisionIds).href, divisionHome(me.data.divisionIds).label, pathname.startsWith("/risks")) : (
         <>
         {link("/", "Dashboard", pathname === "/")}
 
@@ -102,7 +103,7 @@ export function Navbar() {
                 <span className="min-w-0 flex-1 text-[14px] font-medium leading-[1.4]">All registers</span>
               </Link>
               <div className="mx-3 my-1.5 h-px bg-line" />
-              {COLUMNS.map(({ kind, label, all, base, icon: KindIcon }) => {
+              {COLUMNS.filter((c) => !(hideDivisions && c.kind === "division")).map(({ kind, label, all, base, icon: KindIcon }) => {
                 const list = kind === "division" ? divisions : registers;
                 const inKind = pathname.startsWith(base);
                 return (

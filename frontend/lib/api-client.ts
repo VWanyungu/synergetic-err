@@ -14,6 +14,7 @@ interface ApiBody<T> {
   status: "success" | "fail" | "error";
   data: T | null;
   message: string;
+  code?: string;
 }
 
 // Backend messages meaning the access token itself is the problem (it answers 401 or 403).
@@ -84,6 +85,9 @@ export async function api<T = null>(path: string, init: { method?: string; body?
     ({ res, json } = await send<T>(path, method, init.body, fresh));
     if (TOKEN_ERRORS.has(json?.message ?? "")) endSession();
   }
+
+  // An admin flagged this account: every endpoint but the password change refuses until they set a new one.
+  if (json?.code === "PASSWORD_RESET_REQUIRED" && window.location.pathname !== "/change-password") window.location.href = "/change-password";
 
   if (!res.ok || json?.status !== "success") throw new ApiError(res.status, json?.message ?? res.statusText);
   return json.data as T;

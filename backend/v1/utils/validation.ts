@@ -31,7 +31,10 @@ export const adminCreateUserSchema = Joi.object<AdminCreateUserInput>({
   lastName: Joi.string().trim().min(1).max(50).required(),
   email: Joi.string().email().lowercase().required(),
   phone: Joi.string().trim().max(30).allow(null, '').optional(),
-  globalRole: roleNameField.allow(null).optional(),
+  globalRole: roleNameField.allow(null).optional(), // deprecated: use globalRoles
+  globalRoles: Joi.array().items(roleNameField).unique().max(10).optional(),
+  departmentIds: Joi.array().items(Joi.string().uuid()).unique().max(50).optional(),
+  divisionIds: Joi.array().items(Joi.string().uuid()).unique().max(50).optional(),
   departmentId: Joi.string().uuid().allow(null).optional(),
   divisionId: Joi.string().uuid().allow(null).optional(),
 });
@@ -41,13 +44,25 @@ export const updateUserSchema = Joi.object<UpdateUserInput>({
   lastName: Joi.string().trim().min(1).max(50).optional(),
   email: Joi.string().email().lowercase().optional(),
   phone: Joi.string().trim().max(30).allow(null, '').optional(),
-  globalRole: roleNameField.allow(null).optional(),
+  globalRole: roleNameField.allow(null).optional(), // deprecated: use globalRoles
+  globalRoles: Joi.array().items(roleNameField).unique().max(10).optional(),
+  departmentIds: Joi.array().items(Joi.string().uuid()).unique().max(50).optional(),
+  divisionIds: Joi.array().items(Joi.string().uuid()).unique().max(50).optional(),
   departmentId: Joi.string().uuid().allow(null).optional(),
   divisionId: Joi.string().uuid().allow(null).optional(),
 }).min(1);
 
 export const setUserStatusSchema = Joi.object({
   status: Joi.string().valid('active', 'deactivated').required(),
+});
+
+export const setForcePasswordResetSchema = Joi.object({
+  value: Joi.boolean().required(),
+});
+
+export const changePasswordSchema = Joi.object({
+  currentPassword: Joi.string().required(),
+  newPassword: Joi.string().min(8).required(),
 });
 
 export interface CreateRoleBody {

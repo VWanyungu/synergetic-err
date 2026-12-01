@@ -4,7 +4,7 @@ import type { Knex } from 'knex';
 import db from '../database/dbSetup.js';
 import { sendRouteError } from '../utils/errors.js';
 import { applyFilters, base, csv, orderFor, ratingSql, registerColumns } from './risksRouter.js';
-import { denyDivisionLead, scopedDepartment } from '../utils/scope.js';
+import { denyDivisionLead, pickDepartments, scopedDepartment } from '../utils/scope.js';
 
 const router = express.Router();
 router.use(denyDivisionLead);
@@ -51,12 +51,13 @@ const AGG = `count(*)::int as total,
 /** Everything on the dashboard except the highest-rated table: counts and breakdowns, as at `month`. */
 export async function summaryFor(userId: string, month: string | undefined, requestedDepartment: string | undefined) {
   const [user, own] = await Promise.all([db('users').where({ id: userId }).first('first_name'), scopedDepartment(userId)]);
-  const departmentId: string | undefined = own ?? requestedDepartment;
+  const departmentIds = pickDepartments(own, requestedDepartment);
+  const departmentId = departmentIds?.length === 1 ? departmentIds[0] : undefined;
   const { month: m, start, end, lastDay } = period(month);
 
   // Active and inactive (closed) risks both count; archived ones do not.
   const rating = ratingSql(m);
-  const rows = applyFilters(base(), { departmentId, quick: [], status: 'all', rating: [], month: m }, userId)
+  const rows = applyFilters(base(), { departmentIds, quick: [], status: 'all', rating: [], month: m }, userId)
     .select(
       'r.id',
       'r.department_id',
@@ -83,7 +84,7 @@ export async function summaryFor(userId: string, month: string | undefined, requ
          from rows join risk_divisions rd on rd.risk_id = rows.id join divisions dv on dv.id = rd.division_id group by rd.division_id, dv.name`,
       rows.bindings as Knex.RawBinding[],
     ) as Promise<{ rows: AggRow[] }>,
-    db('departments').select('id', 'name').orderBy('name').modify((q) => own && q.where('id', own)),
+    db('departments').select('id', 'name').orderBy('name').modify((q) => own && q.whereIn('id', own)),
   ]);
 
   const of = (kind: AggRow['kind']) => agg.rows.filter((r) => r.kind === kind).map(toGroup).sort(biggestFirst);
@@ -92,7 +93,8 @@ export async function summaryFor(userId: string, month: string | undefined, requ
     firstName: user?.first_name ?? '',
     month: m,
     lastDay,
-    scoped: !!own,
+    // One department locks the picker to it; several (or all) leave "All departments" meaning everything the user may see.
+    scoped: !!own && own.length <= 1,
     departmentId: departmentId ?? '',
     departments,
     review: { total: all.total, reviewed: all.reviewed, pending: all.total - all.reviewed, due: all.due },
@@ -109,7 +111,7 @@ export async function topFor(userId: string, v: TableQuery) {
   const own = await scopedDepartment(userId);
   const { month, end } = period(v.month);
   const rating = ratingSql(month);
-  const filters = { departmentId: own ?? v.departmentId, month, quick: v.archived ? ['archived'] : [], status: v.status, rating: v.rating, ownerId: v.ownerId, reviewMonth: v.reviewMonth, reviewState: v.reviewState };
+  const filters = { departmentIds: pickDepartments(own, v.departmentId), month, quick: v.archived ? ['archived'] : [], status: v.status, rating: v.rating, ownerId: v.ownerId, reviewMonth: v.reviewMonth, reviewState: v.reviewState };
   const top = await applyFilters(base(), filters, userId).orderBy(orderFor(v.sort, rating)).limit(5).select(registerColumns(rating));
 
   // Plans are not snapshotted (only ratings are), so a past month is rebuilt: plans that existed by month end, with the status
@@ -150,14 +152,15 @@ router.get('/months', async (req, res) => {
       db('risk_rating_snapshots').min('month as first').first<{ first: string | null }>(),
       scopedDepartment(req.user!.userId),
     ]);
-    const departmentId = own ?? value.departmentId;
+    const departmentIds = pickDepartments(own, value.departmentId);
+    const departmentId = departmentIds?.length === 1 ? departmentIds[0] : undefined;
     const [created, departments] = await Promise.all([
       db('risks')
         .whereNull('archived_at')
-        .modify((q) => departmentId && q.where('department_id', departmentId))
+        .modify((q) => departmentIds && q.whereIn('department_id', departmentIds))
         .groupByRaw(`to_char(created_at at time zone 'UTC', 'YYYY-MM')`)
         .select(db.raw(`to_char(created_at at time zone 'UTC', 'YYYY-MM') as month`), db.raw('count(*)::int as n')),
-      db('departments').select('id', 'name').orderBy('name').modify((q) => own && q.where('id', own)),
+      db('departments').select('id', 'name').orderBy('name').modify((q) => own && q.whereIn('id', own)),
     ]);
     const perMonth = new Map((created as { month: string; n: number }[]).map((c) => [c.month, c.n]));
     const firstMonth = Math.min(...[...perMonth.keys()].map((k) => Date.parse(`${k}-01T00:00:00Z`)));
@@ -177,7 +180,7 @@ router.get('/months', async (req, res) => {
     }
     res.status(200).json({
       status: 'success',
-      data: { months: months.reverse(), scoped: !!own, departmentId: departmentId ?? '', departments },
+      data: { months: months.reverse(), scoped: !!own && own.length <= 1, departmentId: departmentId ?? '', departments },
       message: 'Report months retrieved successfully',
     });
   } catch (err) {

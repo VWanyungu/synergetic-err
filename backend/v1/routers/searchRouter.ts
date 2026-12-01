@@ -24,7 +24,7 @@ router.get('/', async (req, res) => {
   try {
     // A Division Lead searches only the risks affecting their division, and gets no registers to browse.
     const own = await scopedDivision(req.user!.userId);
-    const inDivision = (col: string) => (qb: import('knex').Knex.QueryBuilder) => own && qb.whereExists(db('risk_divisions as rd').whereRaw(`rd.risk_id = ${col}`).where('rd.division_id', own));
+    const inDivision = (col: string) => (qb: import('knex').Knex.QueryBuilder) => own && qb.whereExists(db('risk_divisions as rd').whereRaw(`rd.risk_id = ${col}`).whereIn('rd.division_id', own));
     const [risks, registers, plans] = await Promise.all([
       db('risks as r')
         .join('departments as d', 'd.id', 'r.department_id')

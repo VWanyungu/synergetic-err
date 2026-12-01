@@ -3,7 +3,7 @@ import Joi from 'joi';
 import type { Knex } from 'knex';
 import db from '../database/dbSetup.js';
 import { sendRouteError } from '../utils/errors.js';
-import { denyDivisionLead, scopedDepartment, scopedDivision, scopes } from '../utils/scope.js';
+import { denyDivisionLead, divisionListScope, pickDepartments, scopedDepartment, scopedDivision, scopes } from '../utils/scope.js';
 import { Cache } from '../database/utils/cache.js';
 
 const router = express.Router();
@@ -62,6 +62,12 @@ const registerQuerySchema = Joi.object({
 type RegisterFilters = {
   departmentId?: string;
   divisionId?: string;
+  /** Access scope (not a user filter): only these departments' risks. */
+  departmentIds?: string[];
+  /** Access scope: only risks affecting these divisions (a Division Lead). */
+  divisionIds?: string[];
+  /** With departmentIds: also include risks affecting these divisions (a department role that is also a Division Lead). */
+  alsoDivisionIds?: string[];
   q?: string;
   quick: string[];
   status: 'active' | 'inactive' | 'all';
@@ -85,6 +91,14 @@ export const ratingSql = (month?: string) =>
 export function applyFilters(q: Knex.QueryBuilder, f: RegisterFilters, userId: string, omit: 'department' | 'rating' | null = null) {
   q.where((w) => (f.quick.includes('archived') ? w.whereNotNull('r.archived_at') : w.whereNull('r.archived_at')));
   if (f.departmentId && omit !== 'department') q.where('r.department_id', f.departmentId);
+  if (f.departmentIds) {
+    const { departmentIds, alsoDivisionIds } = f;
+    q.where((w) => {
+      w.whereIn('r.department_id', departmentIds);
+      if (alsoDivisionIds?.length) w.orWhereExists(db('risk_divisions as rd2').whereRaw('rd2.risk_id = r.id').whereIn('rd2.division_id', alsoDivisionIds));
+    });
+  }
+  if (f.divisionIds) q.whereExists(db('risk_divisions as rd3').whereRaw('rd3.risk_id = r.id').whereIn('rd3.division_id', f.divisionIds));
   if (f.status === 'active') q.whereIn('r.status', ['open', 'in_progress']);
   if (f.status === 'inactive') q.where('r.status', 'closed');
   if (f.category) q.where('r.category', f.category);
@@ -187,12 +201,13 @@ router.get('/register', async (req, res) => {
   const f = value as RegisterFilters & { sort: string; page: number; perPage: number };
   const userId = req.user!.userId;
   // A Risk Champion or Department Lead only ever sees their own department's register; a Division Lead only their division's.
-  const { department: own, division: ownDivision } = await scopes(userId);
+  const { departments: own, divisions: ownDivisions, alsoDivisions } = await scopes(userId);
   if (own) {
-    f.departmentId = own;
+    f.departmentIds = own;
+    f.alsoDivisionIds = alsoDivisions ?? undefined;
   }
-  if (ownDivision) {
-    f.divisionId = ownDivision;
+  if (ownDivisions) {
+    f.divisionIds = ownDivisions;
     f.departmentId = undefined;
   }
 
@@ -241,7 +256,7 @@ router.get('/registers', denyDivisionLead, async (req, res) => {
   try {
     const own = await scopedDepartment(req.user!.userId);
     const rows = await db('departments as d')
-      .modify((q) => own && q.where('d.id', own))
+      .modify((q) => own && q.whereIn('d.id', own))
       .leftJoin('risks as r', function () {
         this.on('r.department_id', 'd.id').andOnNull('r.archived_at');
       })
@@ -266,9 +281,13 @@ router.get('/registers', denyDivisionLead, async (req, res) => {
 // GET /risks/divisions — counting the risks that affect each division rather than the department that owns them.
 router.get('/divisions', async (req, res) => {
   try {
-    const ownDivision = await scopedDivision(req.user!.userId);
+    const access = await divisionListScope(req.user!.userId);
+    if ('none' in access) {
+      res.status(200).json({ status: 'success', data: [], message: 'Divisions retrieved successfully' });
+      return;
+    }
     const rows = await db('divisions as d')
-      .modify((q) => ownDivision && q.where('d.id', ownDivision))
+      .modify((q) => 'only' in access && q.whereIn('d.id', access.only))
       .leftJoin('risk_divisions as rd', 'rd.division_id', 'd.id')
       .leftJoin('risks as r', function () {
         this.on('r.id', 'rd.risk_id').andOnNull('r.archived_at');
@@ -303,7 +322,7 @@ router.get('/form-options', async (req, res) => {
     ]);
     res.status(200).json({
       status: 'success',
-      data: { categories, divisions, owners, currentUserId: req.user?.userId ?? null, scopedDepartmentId: await scopedDepartment(req.user!.userId) },
+      data: { categories, divisions, owners, currentUserId: req.user?.userId ?? null, scopedDepartmentIds: await scopedDepartment(req.user!.userId) },
       message: 'Form options retrieved successfully',
     });
   } catch (err) {
@@ -342,7 +361,7 @@ router.post('/', denyDivisionLead, async (req, res) => {
   try {
     // A Risk Champion can only log risks in their own department; moving one elsewhere is a transfer.
     const own = await scopedDepartment(req.user!.userId);
-    if (own && v.departmentId !== own) {
+    if (own && !own.includes(v.departmentId)) {
       res.status(403).json({ status: 'error', data: null, message: 'You can only log risks in your own department.' });
       return;
     }
@@ -412,7 +431,7 @@ router.get('/:id/actions', async (req, res) => {
   try {
     // A Division Lead may only read risks that affect their division.
     const ownDivision = await scopedDivision(req.user!.userId);
-    if (ownDivision && !(await db('risk_divisions').where({ risk_id: req.params.id, division_id: ownDivision }).first('risk_id'))) {
+    if (ownDivision && !(await db('risk_divisions').where({ risk_id: req.params.id }).whereIn('division_id', ownDivision).first('risk_id'))) {
       res.status(403).json({ status: 'error', data: null, message: 'This risk does not affect your division.' });
       return;
     }
@@ -443,7 +462,7 @@ router.get('/', denyDivisionLead, async (req, res) => {
   const { month } = req.query as { month?: string };
   // A Risk Champion's heat map is their own department's, whatever the request asks for.
   const own = await scopedDepartment(req.user!.userId);
-  const departmentId = own ?? (req.query.departmentId as string | undefined);
+  const departmentIds = pickDepartments(own, req.query.departmentId as string | undefined);
   if (month && !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
     res.status(400).json({ status: 'error', data: null, message: 'month must be YYYY-MM' });
     return;
@@ -456,7 +475,7 @@ router.get('/', denyDivisionLead, async (req, res) => {
       .leftJoin('users as u', 'u.id', 'r.owner_id')
       .whereNull('r.archived_at')
       .modify((q) => {
-        if (departmentId) q.where('r.department_id', departmentId);
+        if (departmentIds) q.whereIn('r.department_id', departmentIds);
         if (month) q.whereRaw(`${rating} is not null`);
       })
       .orderBy(orderFor('rating_desc', rating))

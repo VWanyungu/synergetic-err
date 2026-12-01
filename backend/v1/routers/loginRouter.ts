@@ -56,7 +56,7 @@ router.post('/', async (req, res) => {
 
     res.status(200).json({
       status: 'success',
-      data: { token, refreshToken, firstName: user.firstName, userId: user.userId, role: roles, email: user.email },
+      data: { token, refreshToken, firstName: user.firstName, userId: user.userId, role: roles, email: user.email, mustResetPassword: user.mustResetPassword },
       message: 'Login successful',
     });
   } catch (err) {

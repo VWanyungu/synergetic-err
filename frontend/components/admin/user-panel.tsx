@@ -5,22 +5,14 @@ import { LoaderCircle, LogOut, X } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api-client";
 import { useQuery } from "@tanstack/react-query";
-import { TextField, SelectField } from "@/components/risk-form/fields";
+import { RoleChip, ScopeChip } from "@/components/admin/scope-chip";
+import { TextField } from "@/components/risk-form/fields";
 import { Avatar, SectionLabel } from "@/components/risk-detail/ui";
 import { useDepartments } from "@/hooks/queries/use-risks";
-import { useCreateUser, useRemoveSessions, useSetUserStatus, useUpdateUser, type RoleName, type UserRow } from "@/hooks/queries/use-users";
+import { useCreateUser, useRemoveSessions, useSetForcePasswordReset, useSetUserStatus, useUpdateUser, type RoleName, type UserRow } from "@/hooks/queries/use-users";
 import { fmtDate } from "@/lib/risk-detail";
 import { cn } from "@/lib/utils";
 
-const NO_ROLE = "none";
-const ROLE_HINT: Record<string, string> = {
-  "Risk Champion": "Works inside one department: sees and edits only that department's risks, and asks a Risk Officer to archive.",
-  "Department Lead": "The same permissions as a Risk Champion: one department, edits its risks, asks a Risk Officer to archive.",
-  "Division Lead": "Read-only. Sees the register for their division and the risks affecting it, and nothing else.",
-  "Risk Officer": "Sees every department, edits any risk, decides archive requests and manages users.",
-  Admin: "Everything a Risk Officer can do, plus managing other Admins.",
-  [NO_ROLE]: "Can read the registers and comment, but cannot edit risks.",
-};
 const DEPARTMENT_ROLES = ["Risk Champion", "Department Lead"];
 
 const useDivisionOptions = () => useQuery({ queryKey: ["division-options"], queryFn: () => api<{ id: string; name: string }[]>("/divisions") });
@@ -36,38 +28,34 @@ export function UserPanel({ user, actorIsAdmin, isSelf, onClose }: { user: UserR
   const update = useUpdateUser(user?.id ?? "");
   const setStatus = useSetUserStatus(user?.id ?? "");
   const removeSessions = useRemoveSessions(user?.id ?? "");
+  const forceReset = useSetForcePasswordReset(user?.id ?? "");
 
   const [first, setFirst] = useState(user?.first_name ?? "");
   const [last, setLast] = useState(user?.last_name ?? "");
   const [email, setEmail] = useState(user?.email ?? "");
   const [phone, setPhone] = useState(user?.phone_number ?? "");
-  const [department, setDepartment] = useState(user?.department_id ?? "");
-  const [division, setDivision] = useState(user?.division_id ?? "");
-  const [role, setRole] = useState<string>(user?.global_role ?? NO_ROLE);
+  const [departmentIds, setDepartmentIds] = useState<string[]>(user?.departments.map((d) => d.id) ?? []);
+  const [divisionIds, setDivisionIds] = useState<string[]>(user?.divisions.map((d) => d.id) ?? []);
+  const [roles, setRoles] = useState<string[]>(user?.roles ?? []);
   const [confirming, setConfirming] = useState(false);
 
   // A Risk Officer cannot touch an Admin's account or hand out Admin.
-  const locked = !actorIsAdmin && user?.global_role === "Admin";
-  const roles = [
-    { id: NO_ROLE, name: "No role" },
-    { id: "Department Lead", name: "Department Lead" },
-    { id: "Risk Champion", name: "Risk Champion" },
-    { id: "Division Lead", name: "Division Lead" },
-    { id: "Risk Officer", name: "Risk Officer" },
-    ...(actorIsAdmin ? [{ id: "Admin", name: "Admin" }] : []),
-  ];
-  const isDivisionLead = role === "Division Lead";
-  const needsDepartment = DEPARTMENT_ROLES.includes(role) && !department;
-  const needsDivision = isDivisionLead && !division;
-  const roleChanged = !creating && role !== (user.global_role ?? NO_ROLE);
+  const locked = !actorIsAdmin && !!user?.roles.includes("Admin");
+  const roleOptions = ["Department Lead", "Risk Champion", "Division Lead", "Risk Officer", ...(actorIsAdmin ? ["Admin"] : [])];
+  const isDivisionLead = roles.includes("Division Lead");
+  const departmentRole = roles.find((r) => DEPARTMENT_ROLES.includes(r));
+  const needsDepartment = !!departmentRole && departmentIds.length === 0;
+  const needsDivision = isDivisionLead && divisionIds.length === 0;
+  const roleChanged = !creating && (roles.length !== user.roles.length || roles.some((r) => !(user.roles as string[]).includes(r)));
   const emailChanged = !creating && email.trim().toLowerCase() !== user.email.toLowerCase();
-  const scopeChanged = !creating && (department !== (user.department_id ?? "") || division !== (user.division_id ?? ""));
+  const differs = (a: string[], b: string[]) => a.length !== b.length || a.some((x) => !b.includes(x));
+  const scopeChanged = !creating && ((!!departmentRole && differs(departmentIds, user.departments.map((d) => d.id))) || (isDivisionLead && differs(divisionIds, user.divisions.map((d) => d.id))));
   const dirty = creating
     ? !!first.trim() && !!last.trim() && !!email.trim()
     : first.trim() !== user.first_name || last.trim() !== user.last_name || phone.trim() !== (user.phone_number ?? "") || emailChanged || roleChanged || scopeChanged;
-  const invalid = !first.trim() || !last.trim() || !email.trim() || needsDepartment || needsDivision;
+  const invalid = !first.trim() || !last.trim() || !email.trim() || needsDepartment || needsDivision || (creating && roles.length === 0);
 
-  const body = { firstName: first.trim(), lastName: last.trim(), phone: phone.trim() || null, departmentId: isDivisionLead ? null : department || null, divisionId: isDivisionLead ? division || null : null, globalRole: role === NO_ROLE ? null : (role as RoleName) };
+  const body = { firstName: first.trim(), lastName: last.trim(), phone: phone.trim() || null, ...(departmentRole && { departmentIds }), ...(isDivisionLead && { divisionIds }), globalRoles: roles as RoleName[] };
   const save = () =>
     creating
       ? create.mutate({ ...body, email: email.trim() }, { onSuccess: () => { toast.success("User created"); onClose(); }, onError: (e) => toast.error(e.message) })
@@ -83,6 +71,12 @@ export function UserPanel({ user, actorIsAdmin, isSelf, onClose }: { user: UserR
   const toggleStatus = () =>
     setStatus.mutate(deactivated ? "active" : "deactivated", {
       onSuccess: () => toast.success(deactivated ? "Account reactivated" : "Account deactivated and signed out"),
+      onError: (e) => toast.error(e.message),
+    });
+  const mustReset = !!user?.must_reset_password;
+  const toggleForceReset = () =>
+    forceReset.mutate(!mustReset, {
+      onSuccess: () => toast.success(mustReset ? "Password reset no longer required" : "They must set a new password at next sign-in"),
       onError: (e) => toast.error(e.message),
     });
   const signOut = () =>
@@ -130,18 +124,41 @@ export function UserPanel({ user, actorIsAdmin, isSelf, onClose }: { user: UserR
 
         <section className="flex flex-col gap-3" aria-label="Permissions">
           <SectionLabel>Permissions</SectionLabel>
-          <SelectField label="Role" value={role} items={roles} onChange={setRole} placeholder="Select a role" emptyText="" />
-          {/* <p className="text-[13px] leading-normal text-ink-muted">{ROLE_HINT[role]}</p> */}
-          {isDivisionLead ? (
-            <SelectField label="Division" value={division} items={divisions.data ?? []} onChange={setDivision} placeholder="Select a division" emptyText="No divisions" error={needsDivision ? "A Division Lead needs a division." : undefined} />
-          ) : (
-            <SelectField label="Department" value={department} items={departments.data ?? []} onChange={setDepartment} placeholder="No department" emptyText="No departments" error={needsDepartment ? `A ${role} needs a department.` : undefined} />
-          )}
-          {(roleChanged || scopeChanged) && <p className="text-[13px] leading-normal text-warning-fg">Changing the role, department or division signs this person out, so it applies when they sign in again.</p>}
+          <div className={cn("flex flex-col gap-2", locked && "pointer-events-none opacity-60")}>
+            <span className="text-[13px] font-medium leading-normal text-ink-muted">Roles</span>
+            <div className="flex flex-wrap gap-2">
+              {roleOptions.map((r) => {
+                const on = roles.includes(r);
+                const toggleRole = () => setRoles((cur) => (cur.includes(r) ? cur.filter((x) => x !== r) : [...cur, r]));
+                const department = DEPARTMENT_ROLES.includes(r);
+                if (!department && r !== "Division Lead") return <RoleChip key={r} name={r} on={on} onClick={toggleRole} />;
+                const [ids, setIds] = department ? [departmentIds, setDepartmentIds] : [divisionIds, setDivisionIds];
+                return (
+                  <ScopeChip
+                    key={r}
+                    name={r}
+                    noun={department ? "Departments" : "Divisions"}
+                    options={(department ? departments.data : divisions.data) ?? []}
+                    selected={ids}
+                    on={on}
+                    onToggleRole={toggleRole}
+                    onToggleScope={(id) => {
+                      setIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+                      setRoles((cur) => (cur.includes(r) ? cur : [...cur, r]));
+                    }}
+                    onRemove={() => setRoles((cur) => cur.filter((x) => x !== r))}
+                  />
+                );
+              })}
+            </div>
+          </div>
+          {creating && roles.length === 0 && <p className="text-[13px] leading-normal text-ink-muted">Choose at least one role. A user without a role cannot see anything.</p>}
+          {needsDepartment && <p className="text-[13px] leading-normal text-danger-fg">A {departmentRole} needs at least one department. Choose from the role chip above.</p>}
+          {needsDivision && <p className="text-[13px] leading-normal text-danger-fg">A Division Lead needs at least one division. Choose from the role chip above.</p>}
         </section>
 
         {creating ? (
-          <p className="rounded-lg bg-subtle px-3 py-2 text-[13px] leading-normal text-ink-muted">Default password is ChangeMe123! User can change it from Forgot password page.</p>
+          <p className="rounded-lg bg-subtle px-3 py-2 text-[13px] leading-normal text-ink-muted">Default password is ChangeMe123! They will be asked to choose a new one at first sign-in.</p>
         ) : (
           <section className="flex flex-col gap-3" aria-label="Access">
             <SectionLabel>Access</SectionLabel>
@@ -160,6 +177,11 @@ export function UserPanel({ user, actorIsAdmin, isSelf, onClose }: { user: UserR
                   Remove sessions
                 </button>
               )}
+
+              <button type="button" disabled={locked || isSelf || forceReset.isPending} onClick={toggleForceReset} title={isSelf ? "Change your own password from your profile" : mustReset ? "Click to stop requiring a reset" : "Signs them out and asks for a new password at next sign-in"} className={cn(BUTTON, mustReset ? "bg-warning-bg text-warning-fg hover:opacity-80" : "bg-field hover:bg-line")}>
+                {forceReset.isPending && <LoaderCircle className="size-3.5 animate-spin" />}
+                {mustReset ? "Reset required" : "Force password reset"}
+              </button>
 
               <button type="button" disabled={locked || isSelf || setStatus.isPending} onClick={toggleStatus} title={isSelf ? "You cannot deactivate your own account" : undefined} className={cn(BUTTON, deactivated ? "bg-success-bg text-success-fg hover:opacity-80" : "bg-danger-bg text-danger-fg hover:opacity-80")}>
                   {setStatus.isPending && <LoaderCircle className="size-3.5 animate-spin" />}
