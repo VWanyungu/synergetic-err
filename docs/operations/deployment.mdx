@@ -1,6 +1,6 @@
 ---
 title: "Deployment"
-description: "Plan for running the register in production on one VPS: Cloudflare, Caddy, Docker Compose, Cloudflare R2 for files, a GitHub Actions pipeline, and rollback."
+description: "Plan for running the register in production on one VPS: Caddy, Docker Compose, Cloudflare R2 for files, a GitHub Actions pipeline, and rollback."
 ---
 
 ## What runs in production
@@ -9,8 +9,7 @@ One VPS, one Docker Compose project, one external proxy.
 
 | Piece | What it is | Reachable from |
 |---|---|---|
-| Cloudflare | DNS, TLS to the browser, WAF, rate limits | the internet |
-| Caddy | reverse proxy container, TLS to Cloudflare | Cloudflare only |
+| Caddy | reverse proxy container, TLS to the browser (automatic Let's Encrypt certificates) | the internet |
 | `frontend` | Next.js on `:3003` | Caddy |
 | `backend` | Express on `:8080` | Caddy, and the frontend |
 | `db` | PostgreSQL 16 | `backend` only |
@@ -24,7 +23,7 @@ In production the backend uses **only** these services. Cloudinary and Upstash a
 
 ```mermaid
 flowchart LR
-  CF[Cloudflare] -->|443| C[caddy]
+  NET[internet] -->|443| C[caddy]
   subgraph caddy network
     C --> FE[err-frontend :3003]
     C --> BE[err-backend :8080]
@@ -122,13 +121,11 @@ Add two sites to your Caddyfile.
 
 ```caddyfile
 riskregister.synergetic-consulting.co.ke {
-  tls /etc/caddy/certs/origin.pem /etc/caddy/certs/origin.key   # Cloudflare Origin Certificate
   encode zstd gzip
   reverse_proxy err-frontend:3003
 }
 
 riskregisterapi.synergetic-consulting.co.ke {
-  tls /etc/caddy/certs/origin.pem /etc/caddy/certs/origin.key
   encode zstd gzip
 
   # Metrics are for Prometheus on the internal network, never the internet.
@@ -146,18 +143,17 @@ riskregisterapi.synergetic-consulting.co.ke {
 ```
 
 - `max_size` must stay above the backend's 15 MB limit, or Caddy rejects attachments before the app sees them.
-- A Cloudflare Origin Certificate lasts 15 years and needs no renewal, which suits a proxy that sits behind Cloudflare. To have Caddy fetch certificates itself instead, use the Cloudflare DNS challenge, which needs a Caddy build with the `caddy-dns/cloudflare` module.
+- Caddy obtains and renews Let's Encrypt certificates on its own. Ports 80 and 443 must be open to the internet and both hostnames must resolve to the VPS before the first start.
 - `/health/live` only checks that the process is up, so a database outage does not make Caddy mark the backend down.
 
-## Cloudflare
+## DNS and access
 
 | Setting | Value |
 |---|---|
-| DNS | `A` records for `err` and `api.err` to the VPS, **proxied** (orange cloud) |
-| SSL/TLS mode | **Full (strict)** |
-| Always use HTTPS, HSTS | on |
-| WAF | managed rules on. A rate-limit rule of 10 requests a minute per IP on `POST /login` and `POST /forgot-password` (the API takes its version from an `api-v: v1` header, not the path) |
-| Origin lock-down | allow 443 only from [Cloudflare's IP ranges](https://www.cloudflare.com/ips/), so nobody can reach Caddy directly. Docker publishes Caddy's ports around `ufw`, so put the rule on the `DOCKER-USER` chain (or use `ufw-docker`); a plain `ufw allow` does not protect them. |
+| DNS | `A` records for `riskregister` and `riskregisterapi` pointing to the VPS, set at the domain registrar |
+| HTTPS | Caddy redirects HTTP to HTTPS and issues the certificates |
+| Rate limiting | a limit of 10 requests a minute per IP on `POST /login` and `POST /forgot-password` (the API takes its version from an `api-v: v1` header, not the path) |
+| Firewall | allow only 22, 80 and 443. Docker publishes Caddy's ports around `ufw`, so manage the rules on the `DOCKER-USER` chain (or use `ufw-docker`); a plain `ufw allow` does not protect them. |
 
 Set `CORS_ORIGIN` to `https://riskregister.synergetic-consulting.co.ke` only, never `*`.
 
@@ -278,7 +274,7 @@ Before a risky release, take a backup so there is a known restore point: `/opt/e
 
 - [ ] The compose fixes above are deployed: required secrets, log rotation, `NODE_ENV=production`
 - [ ] `docker ps` shows no published ports for the app, only Caddy's 80 and 443
-- [ ] Cloudflare proxy on, SSL Full (strict), origin locked to Cloudflare's addresses
+- [ ] DNS `A` records resolve to the VPS, both sites load over HTTPS, and only ports 22, 80 and 443 are open
 - [ ] An attachment uploads to R2 and opens through its signed link
 - [ ] No seed data in production, and the first Admin was created with the command above
 - [ ] A backup ran, and a restore into a scratch database worked
