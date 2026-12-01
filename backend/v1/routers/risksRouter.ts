@@ -15,7 +15,7 @@ export const RISK_CATEGORIES = [
   'Compliance & Legal',
   'Reputational',
   'Technology & Cybersecurity',
-  'People & Human Capital',
+  'People',
   'Supply Chain & Procurement',
   'HSSE',
   'External Market',
