@@ -31,7 +31,8 @@ export const adminCreateUserSchema = Joi.object<AdminCreateUserInput>({
   lastName: Joi.string().trim().min(1).max(50).required(),
   email: Joi.string().email().lowercase().required(),
   phone: Joi.string().trim().max(30).allow(null, '').optional(),
-  globalRole: roleNameField.allow(null).optional(),
+  globalRole: roleNameField.allow(null).optional(), // deprecated: use globalRoles
+  globalRoles: Joi.array().items(roleNameField).unique().max(10).optional(),
   departmentId: Joi.string().uuid().allow(null).optional(),
   divisionId: Joi.string().uuid().allow(null).optional(),
 });
@@ -41,7 +42,8 @@ export const updateUserSchema = Joi.object<UpdateUserInput>({
   lastName: Joi.string().trim().min(1).max(50).optional(),
   email: Joi.string().email().lowercase().optional(),
   phone: Joi.string().trim().max(30).allow(null, '').optional(),
-  globalRole: roleNameField.allow(null).optional(),
+  globalRole: roleNameField.allow(null).optional(), // deprecated: use globalRoles
+  globalRoles: Joi.array().items(roleNameField).unique().max(10).optional(),
   departmentId: Joi.string().uuid().allow(null).optional(),
   divisionId: Joi.string().uuid().allow(null).optional(),
 }).min(1);

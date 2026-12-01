@@ -33,18 +33,39 @@ export async function scopedDivision(userId: string): Promise<string | null> {
   return !unrestricted && roles.includes('Division Lead') ? (user?.division_id ?? NO_DEPARTMENT) : null;
 }
 
-/** Both scopes from a single user and roles lookup (the register needs both; calling the two functions above reads them twice). */
-export async function scopes(userId: string): Promise<{ department: string | null; division: string | null }> {
+/**
+ * Both scopes from a single user and roles lookup (the register needs both; calling the two functions above reads them twice).
+ * `alsoDivision` is for someone who is both a department role and a Division Lead: they see the union of their department's
+ * risks and their division's, and stay editable only in their department.
+ */
+export async function scopes(userId: string): Promise<{ department: string | null; division: string | null; alsoDivision: string | null }> {
   const [user, roles] = await Promise.all([
     db('users').where({ id: userId }).first('department_id', 'division_id'),
     db('roles').where({ user_id: userId }).whereNull('revoked_at').pluck('role'),
   ]);
   const inDepartment = !roles.includes('Admin') && !roles.includes('Risk Officer');
   const departmentRole = roles.some((r) => DEPARTMENT_ROLES.includes(r));
+  const divisionLead = roles.includes('Division Lead');
+  const divisionId = user?.division_id ?? NO_DEPARTMENT;
   return {
     department: inDepartment && departmentRole ? (user?.department_id ?? NO_DEPARTMENT) : null,
-    division: inDepartment && !departmentRole && roles.includes('Division Lead') ? (user?.division_id ?? NO_DEPARTMENT) : null,
+    division: inDepartment && !departmentRole && divisionLead ? divisionId : null,
+    alsoDivision: inDepartment && departmentRole && divisionLead ? divisionId : null,
   };
+}
+
+/**
+ * Which divisions the division register may list: every one (Admin, Risk Officer, or no role), only the user's own (any Division Lead),
+ * or none (a Risk Champion or Department Lead who is not also a Division Lead).
+ */
+export async function divisionListScope(userId: string): Promise<{ all: true } | { none: true } | { only: string }> {
+  const [user, roles] = await Promise.all([
+    db('users').where({ id: userId }).first('division_id'),
+    db('roles').where({ user_id: userId }).whereNull('revoked_at').pluck('role'),
+  ]);
+  if (roles.includes('Admin') || roles.includes('Risk Officer')) return { all: true };
+  if (roles.includes('Division Lead')) return { only: user?.division_id ?? NO_DEPARTMENT };
+  return roles.some((r) => DEPARTMENT_ROLES.includes(r)) ? { none: true } : { all: true };
 }
 
 /** Express guard: a Division Lead gets a 403 here (dashboard, reports, heat map and so on are not theirs). */

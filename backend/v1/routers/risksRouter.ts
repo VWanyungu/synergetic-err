@@ -3,7 +3,7 @@ import Joi from 'joi';
 import type { Knex } from 'knex';
 import db from '../database/dbSetup.js';
 import { sendRouteError } from '../utils/errors.js';
-import { denyDivisionLead, scopedDepartment, scopedDivision, scopes } from '../utils/scope.js';
+import { denyDivisionLead, divisionListScope, scopedDepartment, scopedDivision, scopes } from '../utils/scope.js';
 import { Cache } from '../database/utils/cache.js';
 
 const router = express.Router();
@@ -62,6 +62,8 @@ const registerQuerySchema = Joi.object({
 type RegisterFilters = {
   departmentId?: string;
   divisionId?: string;
+  /** With departmentId: also include risks affecting this division (a department role that is also a Division Lead). */
+  alsoDivisionId?: string;
   q?: string;
   quick: string[];
   status: 'active' | 'inactive' | 'all';
@@ -84,7 +86,11 @@ export const ratingSql = (month?: string) =>
 /** Applies every register filter except those named in `omit`, so each facet can count against the others. */
 export function applyFilters(q: Knex.QueryBuilder, f: RegisterFilters, userId: string, omit: 'department' | 'rating' | null = null) {
   q.where((w) => (f.quick.includes('archived') ? w.whereNotNull('r.archived_at') : w.whereNull('r.archived_at')));
-  if (f.departmentId && omit !== 'department') q.where('r.department_id', f.departmentId);
+  if (f.departmentId && omit !== 'department') {
+    const { departmentId, alsoDivisionId } = f;
+    if (alsoDivisionId) q.where((w) => w.where('r.department_id', departmentId).orWhereExists(db('risk_divisions as rd2').whereRaw('rd2.risk_id = r.id').where('rd2.division_id', alsoDivisionId)));
+    else q.where('r.department_id', departmentId);
+  }
   if (f.status === 'active') q.whereIn('r.status', ['open', 'in_progress']);
   if (f.status === 'inactive') q.where('r.status', 'closed');
   if (f.category) q.where('r.category', f.category);
@@ -187,9 +193,10 @@ router.get('/register', async (req, res) => {
   const f = value as RegisterFilters & { sort: string; page: number; perPage: number };
   const userId = req.user!.userId;
   // A Risk Champion or Department Lead only ever sees their own department's register; a Division Lead only their division's.
-  const { department: own, division: ownDivision } = await scopes(userId);
+  const { department: own, division: ownDivision, alsoDivision } = await scopes(userId);
   if (own) {
     f.departmentId = own;
+    f.alsoDivisionId = alsoDivision ?? undefined;
   }
   if (ownDivision) {
     f.divisionId = ownDivision;
@@ -266,9 +273,13 @@ router.get('/registers', denyDivisionLead, async (req, res) => {
 // GET /risks/divisions — counting the risks that affect each division rather than the department that owns them.
 router.get('/divisions', async (req, res) => {
   try {
-    const ownDivision = await scopedDivision(req.user!.userId);
+    const access = await divisionListScope(req.user!.userId);
+    if ('none' in access) {
+      res.status(200).json({ status: 'success', data: [], message: 'Divisions retrieved successfully' });
+      return;
+    }
     const rows = await db('divisions as d')
-      .modify((q) => ownDivision && q.where('d.id', ownDivision))
+      .modify((q) => 'only' in access && q.where('d.id', access.only))
       .leftJoin('risk_divisions as rd', 'rd.division_id', 'd.id')
       .leftJoin('risks as r', function () {
         this.on('r.id', 'rd.risk_id').andOnNull('r.archived_at');

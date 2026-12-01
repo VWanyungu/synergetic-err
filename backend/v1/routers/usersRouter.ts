@@ -1,7 +1,7 @@
 import express from 'express';
 import db from '../database/dbSetup.js';
-import { Users, Tokens, AccessRoles } from '../database/utils/database.js';
-import type { AdminCreateUserInput, UpdateUserInput, RoleName } from '../database/utils/database.js';
+import { Users, Tokens, AccessRoles, wantedRoles } from '../database/utils/database.js';
+import type { AdminCreateUserInput, UpdateUserInput } from '../database/utils/database.js';
 import { Cache } from '../database/utils/cache.js';
 import authorize from '../middlewares/authorize.js';
 import { SEED_PASSWORD_HASH } from '../seeds/01_users.js';
@@ -29,10 +29,11 @@ async function forbidden(req: express.Request, targetId: string): Promise<string
   return null;
 }
 
-/** What a role needs in order to be usable, or null when it is fine. Department roles live in one department, a Division Lead in one division. */
-function roleNeeds(role: string | null | undefined, departmentId: string | null | undefined, divisionId: string | null | undefined): string | null {
-  if ((role === 'Risk Champion' || role === 'Department Lead') && !departmentId) return `A ${role} needs a department.`;
-  if (role === 'Division Lead' && !divisionId) return 'A Division Lead needs a division.';
+/** What the role set needs in order to be usable, or null when it is fine. Department roles live in one department, a Division Lead in one division; a user may need both. */
+export function roleNeeds(roles: string[], departmentId: string | null | undefined, divisionId: string | null | undefined): string | null {
+  const dept = roles.find((r) => r === 'Risk Champion' || r === 'Department Lead');
+  if (dept && !departmentId) return `A ${dept} needs a department.`;
+  if (roles.includes('Division Lead') && !divisionId) return 'A Division Lead needs a division.';
   return null;
 }
 
@@ -45,11 +46,10 @@ async function revokeSessions(id: string): Promise<Date | null> {
   return invalidatedAt;
 }
 
-/** Global role must be a currently-active entry in the access_role catalog. */
-async function isGrantableRole(role: string | null | undefined): Promise<boolean> {
-  if (!role) return true;
-  const accessRole = await AccessRoles.getByName(role);
-  return !!accessRole && accessRole.is_active;
+/** Every role must be a currently-active entry in the access_role catalog. */
+async function areGrantable(roles: string[] | undefined): Promise<boolean> {
+  const found = await Promise.all((roles ?? []).map((r) => AccessRoles.getByName(r)));
+  return found.every((r) => !!r && r.is_active);
 }
 
 router.get('/', canRead, async (req, res) => {
@@ -135,12 +135,13 @@ router.post('/', canWrite, async (req, res) => {
     res.status(400).json({ status: 'error', data: null, message: error.message });
     return;
   }
-  if (!(await isGrantableRole((value as AdminCreateUserInput).globalRole as RoleName | null))) {
+  const input = value as AdminCreateUserInput;
+  const wanted = wantedRoles(input) ?? [];
+  if (!(await areGrantable(wanted))) {
     res.status(400).json({ status: 'error', data: null, message: 'Unknown or inactive role' });
     return;
   }
-  const input = value as AdminCreateUserInput;
-  const denied = !actorIsAdmin(req) && input.globalRole === 'Admin' ? 'Only an Admin can create an Admin.' : roleNeeds(input.globalRole, input.departmentId, input.divisionId);
+  const denied = !actorIsAdmin(req) && wanted.includes('Admin') ? 'Only an Admin can create an Admin.' : roleNeeds(wanted, input.departmentId, input.divisionId);
   if (denied) {
     res.status(denied.startsWith('Only') ? 403 : 400).json({ status: 'error', data: null, message: denied });
     return;
@@ -168,7 +169,8 @@ router.put('/:id', canWrite, async (req, res) => {
     res.status(400).json({ status: 'error', data: null, message: body.error.message });
     return;
   }
-  if (!(await isGrantableRole((body.value as UpdateUserInput).globalRole as RoleName | null))) {
+  const requested = wantedRoles(body.value as UpdateUserInput);
+  if (!(await areGrantable(requested))) {
     res.status(400).json({ status: 'error', data: null, message: 'Unknown or inactive role' });
     return;
   }
@@ -180,7 +182,7 @@ router.put('/:id', canWrite, async (req, res) => {
       res.status(404).json({ status: 'error', data: null, message: 'User not found' });
       return;
     }
-    const denied = (await forbidden(req, id)) ?? (!actorIsAdmin(req) && input.globalRole === 'Admin' ? 'Only an Admin can make someone an Admin.' : null);
+    const denied = (await forbidden(req, id)) ?? (!actorIsAdmin(req) && requested?.includes('Admin') ? 'Only an Admin can make someone an Admin.' : null);
     if (denied) {
       res.status(403).json({ status: 'error', data: null, message: denied });
       return;
@@ -198,17 +200,17 @@ router.put('/:id', canWrite, async (req, res) => {
       }
     }
     // A Risk Champion works inside one department, so they cannot be left without one.
-    const role = input.globalRole !== undefined ? input.globalRole : current.global_role;
+    const roles = requested ?? current.role_names;
     const department = input.departmentId !== undefined ? input.departmentId : current.department_id;
     const division = input.divisionId !== undefined ? input.divisionId : current.division_id;
-    const needs = roleNeeds(role, department, division);
+    const needs = roleNeeds(roles, department, division);
     if (needs) {
       res.status(400).json({ status: 'error', data: null, message: needs });
       return;
     }
     const user = await Users.updateUser(id, input, req.user!.userId);
     // Roles travel inside the sign-in token, so a changed role or department only takes effect after signing in again.
-    if (emailChanged || (input.globalRole !== undefined && input.globalRole !== current.global_role) || (input.departmentId !== undefined && input.departmentId !== current.department_id) || (input.divisionId !== undefined && input.divisionId !== current.division_id)) await revokeSessions(id);
+    if (emailChanged || (requested !== undefined && (requested.length !== current.role_names.length || requested.some((r) => !current.role_names.includes(r)))) || (input.departmentId !== undefined && input.departmentId !== current.department_id) || (input.divisionId !== undefined && input.divisionId !== current.division_id)) await revokeSessions(id);
     res.status(200).json({ status: 'success', data: { user }, message: 'User updated' });
   } catch (err) {
     sendRouteError(res, err);
