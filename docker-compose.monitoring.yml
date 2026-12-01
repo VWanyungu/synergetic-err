@@ -43,13 +43,18 @@ services:
     networks: [monitoring]
 
   cadvisor:
-    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    image: gcr.io/cadvisor/cadvisor:v0.52.1
     restart: unless-stopped
+    # privileged + /dev/kmsg + /dev/disk are what cAdvisor needs to name containers; without them dashboards get series with no name/image.
+    privileged: true
+    devices: [/dev/kmsg]
+    command: [--docker_only=true]
     volumes:
       - /:/rootfs:ro
       - /var/run:/var/run:ro
       - /sys:/sys:ro
       - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
     networks: [monitoring]
 
   postgres-exporter:
