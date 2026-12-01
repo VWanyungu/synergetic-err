@@ -11,7 +11,7 @@ import { ICONS } from "@/components/registers/registers-view";
 import { useDivisions, useRegisters } from "@/hooks/queries/use-registers";
 import { useUnreadCount } from "@/hooks/queries/use-notifications";
 import { useMe } from "@/hooks/queries/use-me";
-import { isDivisionLead } from "@/lib/roles";
+import { divisionAccess, isDivisionLead } from "@/lib/roles";
 import { useAuth } from "@/contexts/auth-context";
 import { cn } from "@/lib/utils";
 
@@ -62,6 +62,7 @@ export function Navbar() {
   const { toggle: toggleTheme } = useTheme();
   const me = useMe();
   const divisionLead = !!me.data && isDivisionLead(me.data.roles.map((r) => r.role));
+  const hideDivisions = !!me.data && divisionAccess(me.data.roles.map((r) => r.role)) === "none";
   const count = useUnreadCount().data ?? 0;
   const registers = useRegisters();
   const divisions = useDivisions();
@@ -102,7 +103,7 @@ export function Navbar() {
                 <span className="min-w-0 flex-1 text-[14px] font-medium leading-[1.4]">All registers</span>
               </Link>
               <div className="mx-3 my-1.5 h-px bg-line" />
-              {COLUMNS.map(({ kind, label, all, base, icon: KindIcon }) => {
+              {COLUMNS.filter((c) => !(hideDivisions && c.kind === "division")).map(({ kind, label, all, base, icon: KindIcon }) => {
                 const list = kind === "division" ? divisions : registers;
                 const inKind = pathname.startsWith(base);
                 return (

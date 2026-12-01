@@ -75,7 +75,7 @@ export default function ProfilePage() {
         <div className="flex w-full shrink-0 flex-col gap-4 pt-14 sm:pt-[76px] lg:w-[300px]">
           <div className="flex flex-col gap-1">
             <h1 className="text-[22px] font-semibold leading-[1.3] tracking-[-0.33px]">{name}</h1>
-            <p className="text-[14px] leading-normal text-ink-muted">{u.roles[0]?.role ?? "No role assigned"}</p>
+            <p className="text-[14px] leading-normal text-ink-muted">{u.roles.map((r) => r.role).join(", ") || "No role assigned"}</p>
           </div>
           <p className="break-all text-[14px] leading-normal">{u.email}</p>
           <div className="h-px w-full bg-line" />

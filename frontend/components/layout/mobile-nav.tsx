@@ -9,7 +9,7 @@ import { useTheme } from "@/components/theme-provider";
 import { useAuth } from "@/contexts/auth-context";
 import { useMe } from "@/hooks/queries/use-me";
 import { useDivisions, useRegisters } from "@/hooks/queries/use-registers";
-import { isDivisionLead } from "@/lib/roles";
+import { divisionAccess, isDivisionLead } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 
 const EASE = "ease-[cubic-bezier(0.32,0.72,0,1)]";
@@ -30,6 +30,7 @@ export function MobileNav() {
   const setOpen = (next: boolean | ((o: boolean) => boolean)) => setOpenPath((typeof next === "function" ? next(open) : next) ? pathname : null);
   const [group, setGroup] = useState<"department" | "division" | null>(null);
   const lead = !!me && isDivisionLead(me.roles.map((r) => r.role));
+  const hideDivisions = !!me && divisionAccess(me.roles.map((r) => r.role)) === "none";
   const manages = !!me?.roles.some((r) => r.role === "Admin" || r.role === "Risk Officer");
 
   // A tap on a link changes the route; the sheet should not sit on top of the new page.
@@ -84,7 +85,7 @@ export function MobileNav() {
             <>
               {item("/", "Dashboard", pathname === "/", 0)}
               {sub("department", "Departments", "/risks/register", registers)}
-              {sub("division", "Divisions", "/risks/division", divisions)}
+              {!hideDivisions && sub("division", "Divisions", "/risks/division", divisions)}
               {item("/risks/distribution", "Heat map", pathname.startsWith("/risks/distribution"), 3)}
               {item("/reports", "Reports", pathname.startsWith("/reports"), 4)}
               {manages && item("/admin", "Admin", pathname.startsWith("/admin"), 5)}

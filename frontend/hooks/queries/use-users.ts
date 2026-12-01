@@ -13,7 +13,9 @@ export interface UserRow {
   is_verified: boolean;
   last_login: string | null;
   created_at: string;
+  /** Deprecated: the most privileged role. Use `roles`. */
   global_role: RoleName | null;
+  roles: RoleName[];
   department_id: string | null;
   department: string | null;
   division_id: string | null;
@@ -46,7 +48,7 @@ export interface UserUpdate {
   firstName?: string;
   lastName?: string;
   phone?: string | null;
-  globalRole?: RoleName | null;
+  globalRoles?: RoleName[];
   departmentId?: string | null;
   divisionId?: string | null;
 }

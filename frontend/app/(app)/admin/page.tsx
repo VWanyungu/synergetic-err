@@ -113,7 +113,7 @@ export default function AdminPage() {
                     <Avatar name={`${u.first_name} ${u.last_name}`.trim()} size="md" />
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className={cn("truncate text-[15px] font-medium leading-[1.4]", u.status === "deactivated" && "text-ink-muted line-through")}>{u.first_name} {u.last_name}</span>
-                      <span className="truncate text-[13px] leading-normal text-ink-muted">{u.global_role ?? "No role"} · {u.division ?? u.department ?? "No scope"}</span>
+                      <span className="truncate text-[13px] leading-normal text-ink-muted">{u.roles.join(", ") || "No role"} · {u.division ?? u.department ?? "No scope"}</span>
                     </span>
                     <ChevronRight className="size-4 shrink-0 text-ink-muted" aria-hidden />
                   </button>
@@ -133,7 +133,7 @@ export default function AdminPage() {
                           <span className="truncate text-[13px] leading-normal text-ink-muted">{u.email}</span>
                         </span>
                       </span>
-                      <span>{u.global_role ? <span className={cn("rounded-full px-2.5 py-0.5 text-[12px] font-medium", ROLE_STYLE[u.global_role])}>{u.global_role}</span> : <span className="text-[13px] text-placeholder">No role</span>}</span>
+                      <span className="flex flex-wrap gap-1">{u.roles.length ? u.roles.map((r) => <span key={r} className={cn("rounded-full px-2.5 py-0.5 text-[12px] font-medium", ROLE_STYLE[r])}>{r}</span>) : <span className="text-[13px] text-placeholder">No role</span>}</span>
                       <span className="truncate text-[14px]">{u.division ?? u.department ?? <span className="text-placeholder">None</span>}</span>
                       <span className={cn("w-max rounded-full px-2.5 py-0.5 text-[12px] font-medium", u.status === "active" ? "bg-success-bg text-success-fg" : "bg-danger-bg text-danger-fg")}>{u.status === "active" ? "Active" : "Deactivated"}</span>
                       <span className="text-[13px] text-ink-muted">{u.last_login ? fmtDate(u.last_login) : "Never"}</span>
