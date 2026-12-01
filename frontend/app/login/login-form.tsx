@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -25,6 +25,7 @@ export function LoginForm() {
   const params = useSearchParams();
   const { isAuthenticated, isLoading, login } = useAuth();
   const [redirecting, setRedirecting] = useState(false);
+  const signedInHere = useRef(false);
   const [ssoUnavailable, setSsoUnavailable] = useState(false);
 
   const { register, handleSubmit, formState } = useForm<Values>({ resolver: zodResolver(schema) });
@@ -32,13 +33,15 @@ export function LoginForm() {
   const signIn = useMutation({
     mutationFn: (v: Values) => api<LoginResult>("/login", { method: "POST", body: v }),
     onSuccess: (result) => {
+      // login() flips isAuthenticated, and the effect below would send everyone to "/" first.
+      signedInHere.current = true;
       login(result);
-      router.replace("/");
+      router.replace(result.mustResetPassword ? "/change-password" : "/");
     },
   });
 
   useEffect(() => {
-    if (!isLoading && isAuthenticated) router.replace("/");
+    if (!isLoading && isAuthenticated && !signedInHere.current) router.replace("/");
   }, [isLoading, isAuthenticated, router]);
 
   // The backend SSO callback sends users here with ?error=microsoft_not_set_up when the

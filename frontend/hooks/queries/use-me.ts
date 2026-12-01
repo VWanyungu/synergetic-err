@@ -5,6 +5,7 @@ export interface Me {
   firstName: string;
   lastName: string;
   email: string;
+  mustResetPassword: boolean;
   createdAt: string;
   avatarUrl: string | null;
   bannerUrl: string | null;

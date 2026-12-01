@@ -9,7 +9,7 @@ import { RoleChip, ScopeChip } from "@/components/admin/scope-chip";
 import { TextField } from "@/components/risk-form/fields";
 import { Avatar, SectionLabel } from "@/components/risk-detail/ui";
 import { useDepartments } from "@/hooks/queries/use-risks";
-import { useCreateUser, useRemoveSessions, useSetUserStatus, useUpdateUser, type RoleName, type UserRow } from "@/hooks/queries/use-users";
+import { useCreateUser, useRemoveSessions, useSetForcePasswordReset, useSetUserStatus, useUpdateUser, type RoleName, type UserRow } from "@/hooks/queries/use-users";
 import { fmtDate } from "@/lib/risk-detail";
 import { cn } from "@/lib/utils";
 
@@ -28,6 +28,7 @@ export function UserPanel({ user, actorIsAdmin, isSelf, onClose }: { user: UserR
   const update = useUpdateUser(user?.id ?? "");
   const setStatus = useSetUserStatus(user?.id ?? "");
   const removeSessions = useRemoveSessions(user?.id ?? "");
+  const forceReset = useSetForcePasswordReset(user?.id ?? "");
 
   const [first, setFirst] = useState(user?.first_name ?? "");
   const [last, setLast] = useState(user?.last_name ?? "");
@@ -52,7 +53,7 @@ export function UserPanel({ user, actorIsAdmin, isSelf, onClose }: { user: UserR
   const dirty = creating
     ? !!first.trim() && !!last.trim() && !!email.trim()
     : first.trim() !== user.first_name || last.trim() !== user.last_name || phone.trim() !== (user.phone_number ?? "") || emailChanged || roleChanged || scopeChanged;
-  const invalid = !first.trim() || !last.trim() || !email.trim() || needsDepartment || needsDivision;
+  const invalid = !first.trim() || !last.trim() || !email.trim() || needsDepartment || needsDivision || (creating && roles.length === 0);
 
   const body = { firstName: first.trim(), lastName: last.trim(), phone: phone.trim() || null, ...(departmentRole && { departmentIds }), ...(isDivisionLead && { divisionIds }), globalRoles: roles as RoleName[] };
   const save = () =>
@@ -70,6 +71,12 @@ export function UserPanel({ user, actorIsAdmin, isSelf, onClose }: { user: UserR
   const toggleStatus = () =>
     setStatus.mutate(deactivated ? "active" : "deactivated", {
       onSuccess: () => toast.success(deactivated ? "Account reactivated" : "Account deactivated and signed out"),
+      onError: (e) => toast.error(e.message),
+    });
+  const mustReset = !!user?.must_reset_password;
+  const toggleForceReset = () =>
+    forceReset.mutate(!mustReset, {
+      onSuccess: () => toast.success(mustReset ? "Password reset no longer required" : "They must set a new password at next sign-in"),
       onError: (e) => toast.error(e.message),
     });
   const signOut = () =>
@@ -145,12 +152,13 @@ export function UserPanel({ user, actorIsAdmin, isSelf, onClose }: { user: UserR
               })}
             </div>
           </div>
+          {creating && roles.length === 0 && <p className="text-[13px] leading-normal text-ink-muted">Choose at least one role. A user without a role cannot see anything.</p>}
           {needsDepartment && <p className="text-[13px] leading-normal text-danger-fg">A {departmentRole} needs at least one department. Choose from the role chip above.</p>}
           {needsDivision && <p className="text-[13px] leading-normal text-danger-fg">A Division Lead needs at least one division. Choose from the role chip above.</p>}
         </section>
 
         {creating ? (
-          <p className="rounded-lg bg-subtle px-3 py-2 text-[13px] leading-normal text-ink-muted">Default password is ChangeMe123! User can change it from Forgot password page.</p>
+          <p className="rounded-lg bg-subtle px-3 py-2 text-[13px] leading-normal text-ink-muted">Default password is ChangeMe123! They will be asked to choose a new one at first sign-in.</p>
         ) : (
           <section className="flex flex-col gap-3" aria-label="Access">
             <SectionLabel>Access</SectionLabel>
@@ -169,6 +177,11 @@ export function UserPanel({ user, actorIsAdmin, isSelf, onClose }: { user: UserR
                   Remove sessions
                 </button>
               )}
+
+              <button type="button" disabled={locked || isSelf || forceReset.isPending} onClick={toggleForceReset} title={isSelf ? "Change your own password from your profile" : mustReset ? "Click to stop requiring a reset" : "Signs them out and asks for a new password at next sign-in"} className={cn(BUTTON, mustReset ? "bg-warning-bg text-warning-fg hover:opacity-80" : "bg-field hover:bg-line")}>
+                {forceReset.isPending && <LoaderCircle className="size-3.5 animate-spin" />}
+                {mustReset ? "Reset required" : "Force password reset"}
+              </button>
 
               <button type="button" disabled={locked || isSelf || setStatus.isPending} onClick={toggleStatus} title={isSelf ? "You cannot deactivate your own account" : undefined} className={cn(BUTTON, deactivated ? "bg-success-bg text-success-fg hover:opacity-80" : "bg-danger-bg text-danger-fg hover:opacity-80")}>
                   {setStatus.isPending && <LoaderCircle className="size-3.5 animate-spin" />}
