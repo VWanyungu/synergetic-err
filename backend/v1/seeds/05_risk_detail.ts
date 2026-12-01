@@ -115,7 +115,7 @@ export async function seed(knex: Knex): Promise<void> {
     const erp = [6, 6, 8, 9, 9, 12, 12, 10, 15, 20, 20, 16];
     months.forEach((m, i) => {
       const fromEnd = months.length - 1 - i;
-      const rating = isErp ? erp[i]! : Math.min(25, Math.max(1, r.rating + (fromEnd === 0 ? 0 : ((n + fromEnd * 3) % 7) - 3)));
+      const rating = isErp ? (erp[i] ?? r.rating) : Math.min(25, Math.max(1, r.rating + (fromEnd === 0 ? 0 : ((n + fromEnd * 3) % 7) - 3)));
       snapshots.push({ risk_id: r.id, month: m.toISOString().slice(0, 10), rating });
     });
   }
