@@ -171,6 +171,7 @@ export class Users {
           .whereIn('user_id', ids)
           .andWhere({ scope_type: 'global' })
           .whereNull('revoked_at')
+          .orderBy('granted_at')
       : [];
 
     const departments: { id: string; name: string }[] = await db('departments').select('id', 'name');

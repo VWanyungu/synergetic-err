@@ -133,7 +133,7 @@ export default function AdminPage() {
                           <span className="truncate text-[13px] leading-normal text-ink-muted">{u.email}</span>
                         </span>
                       </span>
-                      <span className="flex flex-wrap gap-1">{u.roles.length ? u.roles.map((r) => <span key={r} className={cn("rounded-full px-2.5 py-0.5 text-[12px] font-medium", ROLE_STYLE[r])}>{r}</span>) : <span className="text-[13px] text-placeholder">No role</span>}</span>
+                      <span className="flex flex-col items-start gap-1">{u.roles[0] ? <><span className={cn("rounded-full px-2.5 py-0.5 text-[12px] font-medium", ROLE_STYLE[u.roles[0]])}>{u.roles[0]}</span>{u.roles.length > 1 && <span title={u.roles.join(", ")} className="rounded-full bg-subtle px-2 py-0.5 text-[12px] font-medium text-ink-muted">+{u.roles.length - 1}</span>}</> : <span className="text-[13px] text-placeholder">No role</span>}</span>
                       <span className="truncate text-[14px]">{u.division ?? u.department ?? <span className="text-placeholder">None</span>}</span>
                       <span className={cn("w-max rounded-full px-2.5 py-0.5 text-[12px] font-medium", u.status === "active" ? "bg-success-bg text-success-fg" : "bg-danger-bg text-danger-fg")}>{u.status === "active" ? "Active" : "Deactivated"}</span>
                       <span className="text-[13px] text-ink-muted">{u.last_login ? fmtDate(u.last_login) : "Never"}</span>
