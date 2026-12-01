@@ -16,7 +16,7 @@ import { useRiskFormOptions } from "@/hooks/queries/use-create-risk";
 import { Avatar } from "@/components/risk-detail/ui";
 import { RisksSkeleton } from "@/components/risks/risks-empty";
 import { LEVEL_TEXT, riskLevel, type MitigationAction, type RatingBand, type RegisterData, type RegisterRisk } from "@/lib/risk";
-import { SHEET } from "@/components/ui/sheet";
+import { BELOW, clampToViewport } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
 const COL = {
@@ -122,7 +122,7 @@ function Header({
           {caret(open === "department")}
         </button>
         {open === "department" && (
-          <div className={cn(SHEET, "absolute left-0 top-full z-30 mt-2 w-[260px] rounded-2xl border border-line bg-surface p-1.5 shadow-[0_4px_16px_rgba(0,0,0,0.08)]")} role="dialog">
+          <div ref={clampToViewport} className={cn(BELOW, "absolute left-0 top-full z-30 mt-2 w-[260px] rounded-2xl border border-line bg-surface p-1.5 shadow-[0_4px_16px_rgba(0,0,0,0.08)]")} role="dialog">
             <DropdownList
               selectedId={filters.departmentId}
               items={[...(scoped ? [] : [{ id: "", name: "All departments" }]), ...departmentItems.map((r) => ({ id: r.id, name: r.name }))]}
@@ -158,7 +158,7 @@ function Header({
         </button>
         {open === "owner" && (
           // The option list itself, straight under the header, with no card or trigger around it.
-          <div className={cn(SHEET, "absolute left-0 top-full z-30 mt-2 w-[240px] rounded-2xl border border-line bg-surface p-1.5 shadow-[0_4px_16px_rgba(0,0,0,0.08)]")} role="dialog">
+          <div ref={clampToViewport} className={cn(BELOW, "absolute left-0 top-full z-30 mt-2 w-[240px] rounded-2xl border border-line bg-surface p-1.5 shadow-[0_4px_16px_rgba(0,0,0,0.08)]")} role="dialog">
             <DropdownList
               selectedId={filters.ownerId}
               items={[{ id: "", name: "All owners" }, ...(owners.data?.owners ?? [])]}

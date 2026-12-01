@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { Check, ChevronDown, Search } from "lucide-react";
 import { useOutsideClick } from "@/hooks/use-outside-click";
-import { SHEET } from "@/components/ui/sheet";
+import { BELOW, clampToViewport } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
 export interface DropdownItem {
@@ -84,7 +84,7 @@ export function Dropdown({
       </button>
 
       {open && (
-        <div className={cn(SHEET, "absolute top-full z-20 mt-2 w-max min-w-full rounded-2xl border border-line bg-surface p-1.5 shadow-[0_4px_16px_rgba(0,0,0,0.08)]", align === "right" ? "right-0" : "left-0")}>
+        <div ref={clampToViewport} className={cn(BELOW, "absolute top-full z-20 mt-2 w-max min-w-full rounded-2xl border border-line bg-surface p-1.5 shadow-[0_4px_16px_rgba(0,0,0,0.08)]", align === "right" ? "right-0" : "left-0")}>
           <DropdownList items={items} selectedId={selectedId} onSelect={(id) => { onSelect(id); close(); }} />
         </div>
       )}
