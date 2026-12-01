@@ -28,7 +28,7 @@ export const RISK_CATEGORIES = [
   'Compliance & Legal',
   'Reputational',
   'Technology & Cybersecurity',
-  'People & Human Capital',
+  'People',
   'Supply Chain & Procurement',
   'HSSE',
   'External Market',
@@ -49,10 +49,10 @@ export const OWNERS = [
 
 const RISKS: Record<string, [string, string, number, number][]> = {
   'People': [
-    ['Engineering talent turnover and key person dependency', 'People & Human Capital', 4, 4],
+    ['Engineering talent turnover and key person dependency', 'People', 4, 4],
     ['Mandatory professional practising licences lapse', 'Compliance & Legal', 3, 5],
     ['Collective bargaining agreement negotiation deadlock', 'Operational', 3, 4],
-    ['Field staff mental health and welfare support gaps', 'People & Human Capital', 2, 3],
+    ['Field staff mental health and welfare support gaps', 'People', 2, 3],
     ['Technical succession planning gaps across regional depots', 'Strategic', 3, 4],
     ['Remote accommodation living standards compliance', 'ESG', 2, 4],
   ],
@@ -77,7 +77,7 @@ const RISKS: Record<string, [string, string, number, number][]> = {
     ['Backup restores not tested quarterly across core systems', 'Technology & Cybersecurity', 3, 3],
     ['Single internet provider redundancy gap at head office', 'Technology & Cybersecurity', 3, 2],
     ['Shared admin accounts on core supervisory systems', 'Technology & Cybersecurity', 3, 4],
-    ['Phishing awareness training overdue', 'People & Human Capital', 4, 3],
+    ['Phishing awareness training overdue', 'People', 4, 3],
     ['Unpatched ERP servers exposed to ransomware', 'Technology & Cybersecurity', 4, 4],
     ['End-of-life laptops and network switches still in use', 'Technology & Cybersecurity', 3, 2],
     ['Absence of synchronous secondary disaster recovery site', 'Technology & Cybersecurity', 2, 5],

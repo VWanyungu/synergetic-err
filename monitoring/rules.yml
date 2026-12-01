@@ -1,0 +1,19 @@
+groups:
+  - name: err
+    rules:
+      - alert: TargetDown
+        expr: up == 0
+        for: 3m
+        labels: { severity: page }
+      - alert: HighErrorRate
+        expr: sum(rate(http_requests_total{status=~"5.."}[10m])) / sum(rate(http_requests_total[10m])) > 0.02
+        for: 10m
+        labels: { severity: page }
+      - alert: DiskNearlyFull
+        expr: 1 - node_filesystem_avail_bytes{mountpoint="/",fstype!="tmpfs"} / node_filesystem_size_bytes{mountpoint="/",fstype!="tmpfs"} > 0.85
+        for: 10m
+        labels: { severity: ticket }
+      - alert: PoolExhaustion
+        expr: db_pool_connections{state="pending_acquire"} > 0
+        for: 5m
+        labels: { severity: ticket }

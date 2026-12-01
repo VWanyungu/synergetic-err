@@ -71,21 +71,6 @@
             ]
           }
         ]
-      },
-      {
-        "tab": "Operations",
-        "groups": [
-          {
-            "group": "Running the register",
-            "pages": [
-              "operations/index",
-              "operations/deployment",
-              "operations/storage-and-backups",
-              "operations/monitoring",
-              "operations/runbook"
-            ]
-          }
-        ]
       }
     ]
   },

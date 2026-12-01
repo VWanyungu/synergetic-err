@@ -1,0 +1,18 @@
+global:
+  scrape_interval: 30s
+rule_files: [/etc/prometheus/rules.yml]
+alerting:
+  alertmanagers: [{ static_configs: [{ targets: ["alertmanager:9093"] }] }]
+scrape_configs:
+  - job_name: err-backend
+    metrics_path: /metrics
+    authorization: { type: Bearer, credentials_file: /etc/prometheus/err-metrics-token }
+    static_configs: [{ targets: ["err-backend:8080"] }]
+  - job_name: node
+    static_configs: [{ targets: ["node-exporter:9100"] }]
+  - job_name: cadvisor
+    static_configs: [{ targets: ["cadvisor:8080"] }]
+  - job_name: postgres
+    static_configs: [{ targets: ["postgres-exporter:9187"] }]
+  - job_name: redis
+    static_configs: [{ targets: ["redis-exporter:9121"] }]

@@ -36,7 +36,7 @@ export function withTotals(registers: RegisterSummary[], kind: Kind = "departmen
     id: "all",
     name: "All departments",
     code: "ALL",
-    description: `The full register across all ${registers.length === 8 ? "eight" : registers.length} departments.`,
+    description: `The full register across all ${registers.length} departments.`,
     total: sum("total"),
     high: sum("high"),
     medium: sum("medium"),
@@ -97,7 +97,7 @@ export function RegisterCards({ registers, kind = "department" }: { registers: R
             </span>
             <span className="flex flex-col gap-1">
               <span className="text-[17px] font-semibold leading-[1.3] tracking-[-0.2px]">{r.name} {noun(kind)}</span>
-              <span className="text-[14px] leading-normal text-ink-muted">{describe(r, kind)}</span>
+              {/* <span className="text-[14px] leading-normal text-ink-muted">{describe(r, kind)}</span> */}
               <span className="pt-4"><Meta r={r} /></span>
             </span>
           </Link>
@@ -128,7 +128,7 @@ export function RegisterTable({ registers, kind = "department" }: { registers: R
             >
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span className="truncate text-[15px] font-medium leading-[1.6]">{i === 0 && hasAll ? r.name : `${r.name} ${noun(kind)}`}</span>
-                <span className="truncate text-[13px] leading-normal text-ink-muted">{describe(r, kind)}</span>
+                {/* <span className="truncate text-[13px] leading-normal text-ink-muted">{describe(r, kind)}</span> */}
               </span>
               <ArrowButton />
             </Link>
