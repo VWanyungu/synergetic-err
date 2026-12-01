@@ -1,5 +1,6 @@
 import express from 'express';
 import authenticateToken from './middlewares/token.js';
+import requireAccess from './middlewares/requireAccess.js';
 import usersRouter from './routers/usersRouter.js';
 import loginRouter from './routers/loginRouter.js';
 import logoutRouter from './routers/logoutRouter.js';
@@ -30,6 +31,7 @@ router.use('/reset-password', resetUserPasswordRouter);
 router.use('/token', authenticateToken({ allowExpired: true }), refreshTokenRouter);
 
 router.use(authenticateToken());
+router.use(requireAccess);
 
 router.use('/users', usersRouter);
 router.use('/roles', rolesRouter);

@@ -19,6 +19,7 @@ export interface UserListItem {
   username: string | null;
   phone_number: string | null;
   status: 'active' | 'deactivated';
+  must_reset_password: boolean;
   is_verified: boolean;
   last_login: Date | null;
   created_at: Date;
@@ -41,6 +42,7 @@ export interface UserDetail {
   email: string;
   phone_number: string | null;
   status: 'active' | 'deactivated';
+  must_reset_password: boolean;
   /** Deprecated: the highest-priority role. Use `role_names`. */
   global_role: RoleName | null;
   role_names: RoleName[];
@@ -93,6 +95,7 @@ export interface UserAuthView {
   passwordHash: string | null;
   firstName: string | null;
   status: string | null;
+  mustResetPassword: boolean;
 }
 
 export interface CreateUserInput {
@@ -197,6 +200,7 @@ export class Users {
         'username',
         'phone_number',
         'status',
+        'must_reset_password',
         'is_verified',
         'last_login',
         'created_at',
@@ -244,7 +248,7 @@ export class Users {
 
   static async getUserById(id: string): Promise<UserDetail | null> {
     const user = await db('users')
-      .select('id', 'first_name', 'last_name', 'email', 'phone_number', 'status', 'department_id', 'division_id', 'last_login', 'created_at')
+      .select('id', 'first_name', 'last_name', 'email', 'phone_number', 'status', 'must_reset_password', 'department_id', 'division_id', 'last_login', 'created_at')
       .where({ id })
       .first();
     if (!user) return null;
@@ -303,6 +307,12 @@ export class Users {
     return Users.getUserById(id);
   }
 
+  static async setMustResetPassword(id: string, value: boolean): Promise<UserDetail | null> {
+    const affected = await db('users').where({ id }).update({ must_reset_password: value, updated_at: db.fn.now() });
+    if (!affected) return null;
+    return Users.getUserById(id);
+  }
+
   /** Marks every access token issued before now as invalid (checked against the token's
    *  `iat` in authenticateToken). Returns the cutoff so the caller can seed the cache
    *  immediately, or null if the user doesn't exist. */
@@ -337,6 +347,7 @@ export class Users {
       department_id: want.departmentIds?.[0] ?? null,
       division_id: want.divisionIds?.[0] ?? null,
       status: 'active',
+      must_reset_password: true,
       is_verified: false,
     });
     if (want.roles?.length) await Roles.setRoleGrants(id, want.roles, want.departmentIds ?? [], want.divisionIds ?? [], actorId);
@@ -345,18 +356,19 @@ export class Users {
 
   static async getSingleUserByEmail(email: string): Promise<UserAuthView> {
     const [user] = await db('users')
-      .select<{ id: string; email: string; password_hash: string; first_name: string; status: string }[]>(
+      .select<{ id: string; email: string; password_hash: string; first_name: string; status: string; must_reset_password: boolean }[]>(
         'id',
         'email',
         'password_hash',
         'first_name',
         'status',
+        'must_reset_password',
       )
       .where('email', email);
 
-    if (!user) return { userId: null, email: null, passwordHash: null, firstName: null, status: null };
+    if (!user) return { userId: null, email: null, passwordHash: null, firstName: null, status: null, mustResetPassword: false };
 
-    return { userId: user.id, email: user.email, passwordHash: user.password_hash, firstName: user.first_name, status: user.status };
+    return { userId: user.id, email: user.email, passwordHash: user.password_hash, firstName: user.first_name, status: user.status, mustResetPassword: user.must_reset_password };
   }
 
   static async createUser(input: CreateUserInput): Promise<{ userId: string; email: string }> {
@@ -382,7 +394,7 @@ export class Users {
     try {
       const affected = await db('users')
         .where('id', input.userId)
-        .update({ password_hash: input.passwordHash });
+        .update({ password_hash: input.passwordHash, must_reset_password: false });
 
       if (affected === 0) return { status: 'fail', error: 'User not found' };
       return { status: 'success', error: null };

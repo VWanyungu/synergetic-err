@@ -56,6 +56,15 @@ export const setUserStatusSchema = Joi.object({
   status: Joi.string().valid('active', 'deactivated').required(),
 });
 
+export const setForcePasswordResetSchema = Joi.object({
+  value: Joi.boolean().required(),
+});
+
+export const changePasswordSchema = Joi.object({
+  currentPassword: Joi.string().required(),
+  newPassword: Joi.string().min(8).required(),
+});
+
 export interface CreateRoleBody {
   userId: string;
   role: string;

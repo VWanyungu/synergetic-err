@@ -1,7 +1,10 @@
 import express from 'express';
+import bcrypt from 'bcrypt';
 import Joi from 'joi';
 import db from '../database/dbSetup.js';
 import { sendRouteError } from '../utils/errors.js';
+import hashPassword from '../utils/hashPassword.js';
+import { changePasswordSchema } from '../utils/validation.js';
 import { uploadToCloudinary, isStorageConfigured } from '../utils/cloudinary.js';
 
 const router = express.Router();
@@ -13,7 +16,7 @@ router.get('/', async (req, res) => {
     const user = await db('users as u')
       .leftJoin('departments as d', 'd.id', 'u.department_id')
       .where('u.id', id)
-      .first('u.first_name', 'u.last_name', 'u.email', 'u.created_at', 'u.avatar_url', 'u.banner_url', 'd.id as departmentId', 'd.name as department', 'u.division_id as divisionId');
+      .first('u.first_name', 'u.last_name', 'u.email', 'u.created_at', 'u.avatar_url', 'u.banner_url', 'd.id as departmentId', 'd.name as department', 'u.division_id as divisionId', 'u.must_reset_password');
     if (!user) {
       res.status(404).json({ status: 'error', data: null, message: 'User not found' });
       return;
@@ -38,9 +41,34 @@ router.get('/', async (req, res) => {
     const unique = (xs: (string | null)[]) => [...new Set(xs.filter((x): x is string => !!x))];
     res.status(200).json({
       status: 'success',
-      data: { firstName: user.first_name, lastName: user.last_name, email: user.email, createdAt: user.created_at, avatarUrl: user.avatar_url, bannerUrl: user.banner_url, departmentId: user.departmentId, department: user.department, divisionId: user.divisionId, departmentIds: unique(roles.map((r) => r.departmentId)), divisionIds: unique(roles.map((r) => r.divisionId)), roles },
+      data: { firstName: user.first_name, lastName: user.last_name, email: user.email, createdAt: user.created_at, avatarUrl: user.avatar_url, bannerUrl: user.banner_url, departmentId: user.departmentId, department: user.department, divisionId: user.divisionId, mustResetPassword: user.must_reset_password, departmentIds: unique(roles.map((r) => r.departmentId)), divisionIds: unique(roles.map((r) => r.divisionId)), roles },
       message: 'Profile retrieved successfully',
     });
+  } catch (err) {
+    sendRouteError(res, err);
+  }
+});
+
+// POST /me/password — the signed-in user picks a new password (also clears a forced reset).
+router.post('/password', async (req, res) => {
+  const { error, value } = changePasswordSchema.validate(req.body ?? {}, { stripUnknown: true });
+  if (error) {
+    res.status(400).json({ status: 'error', data: null, message: error.message });
+    return;
+  }
+  const { currentPassword, newPassword } = value as { currentPassword: string; newPassword: string };
+  try {
+    const row = await db('users').where({ id: req.user!.userId }).first('password_hash');
+    if (!row || !(await bcrypt.compare(currentPassword, row.password_hash))) {
+      res.status(400).json({ status: 'error', data: null, message: 'Current password is incorrect.' });
+      return;
+    }
+    if (await bcrypt.compare(newPassword, row.password_hash)) {
+      res.status(400).json({ status: 'error', data: null, message: 'Choose a password different from your current one.' });
+      return;
+    }
+    await db('users').where({ id: req.user!.userId }).update({ password_hash: await hashPassword(newPassword), must_reset_password: false, updated_at: db.fn.now() });
+    res.status(200).json({ status: 'success', data: null, message: 'Password updated' });
   } catch (err) {
     sendRouteError(res, err);
   }

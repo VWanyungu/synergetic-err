@@ -12,6 +12,7 @@ import {
   adminCreateUserSchema,
   updateUserSchema,
   setUserStatusSchema,
+  setForcePasswordResetSchema,
 } from '../utils/validation.js';
 
 const router = express.Router();
@@ -130,7 +131,7 @@ router.get('/:id', canRead, async (req, res) => {
 });
 
 // Admin-created user — no password field in the UI, so we set the seed default password.
-// The user signs in with it and resets it via the existing forgot-password flow.
+// They are flagged must_reset_password and have to choose their own at first sign-in.
 router.post('/', canWrite, async (req, res) => {
   const { error, value } = adminCreateUserSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
   if (error) {
@@ -140,6 +141,10 @@ router.post('/', canWrite, async (req, res) => {
   const input = value as AdminCreateUserInput;
   const want = wantedScopes(input);
   const wanted = want.roles ?? [];
+  if (wanted.length === 0) {
+    res.status(400).json({ status: 'error', data: null, message: 'Assign at least one role.' });
+    return;
+  }
   if (!(await areGrantable(wanted))) {
     res.status(400).json({ status: 'error', data: null, message: 'Unknown or inactive role' });
     return;
@@ -248,6 +253,33 @@ router.patch('/:id/status', canWrite, async (req, res) => {
       return;
     }
     res.status(200).json({ status: 'success', data: { user }, message: 'User status updated' });
+  } catch (err) {
+    sendRouteError(res, err);
+  }
+});
+
+// Makes the user choose a new password at next sign-in. Turning it on also signs them out so it applies now.
+router.patch('/:id/force-password-reset', canWrite, async (req, res) => {
+  const params = userIdParamSchema.validate(req.params);
+  const body = setForcePasswordResetSchema.validate(req.body ?? {});
+  if (params.error || body.error) {
+    res.status(400).json({ status: 'error', data: null, message: (params.error ?? body.error)!.message });
+    return;
+  }
+  try {
+    const id = (params.value as { id: string }).id;
+    const denied = await forbidden(req, id);
+    if (denied) {
+      res.status(403).json({ status: 'error', data: null, message: denied });
+      return;
+    }
+    const user = await Users.setMustResetPassword(id, body.value.value);
+    if (!user) {
+      res.status(404).json({ status: 'error', data: null, message: 'User not found' });
+      return;
+    }
+    if (body.value.value) await revokeSessions(id);
+    res.status(200).json({ status: 'success', data: { user }, message: 'Password reset requirement updated' });
   } catch (err) {
     sendRouteError(res, err);
   }
