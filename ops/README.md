@@ -21,20 +21,35 @@ Temp files live in a private `mktemp` directory and are deleted on exit.
 
 ## Setup (once, on the VPS, as `root`, in the repo checkout at `/root/www/enterprise-risk-register`)
 
-### 1. Cloudflare R2
+### 1. Get the script onto the VPS
+
+The script is part of the repo and runs from the checkout. Use the existing checkout, or clone one:
+
+```bash
+# already have it:
+cd /root/www/enterprise-risk-register && git pull
+
+# first time:
+mkdir -p /root/www && git clone https://github.com/VWanyungu/synergetic-err.git /root/www/enterprise-risk-register
+cd /root/www/enterprise-risk-register
+```
+
+`ops/` is on the `staging` branch until it is merged to `main`. Until then, check that branch out (`git checkout staging && git pull`). The deploy job runs `git reset --hard origin/main`, which removes `ops/` from a `main`-based checkout until the merge, so don't rely on it before then.
+
+### 2. Cloudflare R2
 
 - Create a private bucket `err-backup` (no custom domain).
 - Create a token `err-backup-writer` with **Object Read & Write** on that bucket only. Keep it separate from the app's token.
 - Add lifecycle rules: delete `daily/` after 30 days, `monthly/` after 365 days. The script never deletes anything.
 
-### 2. Install tools
+### 3. Install tools
 
 ```bash
 sudo apt install -y gpg curl
 curl https://rclone.org/install.sh | sudo bash
 ```
 
-### 3. Configure rclone
+### 4. Configure rclone
 
 `~/.config/rclone/rclone.conf`:
 
@@ -50,7 +65,7 @@ acl = private
 
 Check it: `rclone ls r2:err-backup` should list the bucket contents (empty at first, no error). Do not use `rclone lsd r2:`: it calls ListBuckets, which a bucket-scoped token is not allowed to do.
 
-### 4. Encryption passphrase
+### 5. Encryption passphrase
 
 ```bash
 umask 077
@@ -59,7 +74,7 @@ openssl rand -base64 32 > /root/www/enterprise-risk-register/ops/backup.passphra
 
 Copy the passphrase into the team password manager and keep an offline copy. **Without it the backups cannot be restored.**
 
-### 5. Add to `/root/www/enterprise-risk-register/.env`
+### 6. Add to `/root/www/enterprise-risk-register/.env`
 
 ```bash
 GPG_PASSPHRASE_FILE=/root/www/enterprise-risk-register/ops/backup.passphrase   # required
@@ -69,7 +84,7 @@ DISCORD_WEBHOOK_URL="https://discord.com/api/webhooks/..."                      
 
 Create the Push monitor in Uptime Kuma first (name `Nightly backup`, interval 93600 s). See `monitoring/README.md`.
 
-### 6. Make it executable and install the cron entry
+### 7. Make it executable and install the cron entry
 
 The script runs in place from the checkout, so there is nothing to copy. `ops/backup.passphrase` is git-ignored by `ops/.gitignore`.
 
@@ -79,7 +94,7 @@ chmod 700 ops/backup.sh
 crontab -l 2>/dev/null; crontab ops/backup.cron   # the second command REPLACES root's crontab; use `crontab -e` if it already has entries
 ```
 
-### 7. Run it once and verify
+### 8. Run it once and verify
 
 ```bash
 ops/backup.sh
