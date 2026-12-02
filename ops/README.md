@@ -48,7 +48,7 @@ endpoint = https://<account-id>.r2.cloudflarestorage.com
 acl = private
 ```
 
-Check it: `rclone lsd r2:` should list `err-backup`.
+Check it: `rclone ls r2:err-backup` should list the bucket contents (empty at first, no error). Do not use `rclone lsd r2:`: it calls ListBuckets, which a bucket-scoped token is not allowed to do.
 
 ### 4. Encryption passphrase
 
@@ -98,5 +98,5 @@ Expect `backup ok: err-<stamp>.dump.gpg`, two files in R2, and the Kuma monitor 
 |---|---|
 | `GPG_PASSPHRASE_FILE is not set` | Missing from `.env` |
 | `dump too small` | Wrong `DB_NAME`/`DB_USER`, or the `db` container is not running |
-| `rclone` error on upload | Wrong token, endpoint or bucket name; check with `rclone lsd r2:` |
+| `rclone` error on upload | Wrong token, endpoint or bucket name; check with `rclone ls r2:err-backup` |
 | Kuma monitor is red | The backup failed or cron did not run: `tail /var/log/err-backup.log` |
