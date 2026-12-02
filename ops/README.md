@@ -14,7 +14,7 @@ Background, retention and the restore procedure: `docs/operations/storage-and-ba
 1. `pg_dump --format=custom` inside the running `db` container.
 2. Fails if the dump is under 10 KB, then runs `pg_restore --list` to prove the archive is valid.
 3. Encrypts it with `gpg` (symmetric) and writes a SHA-256 checksum of the encrypted file.
-4. Uploads `err-<stamp>.dump.gpg` and `.sha256` to `r2:err-backups/daily/` (also to `monthly/` on the 1st).
+4. Uploads `err-<stamp>.dump.gpg` and `.sha256` to `r2:err-backup/daily/` (also to `monthly/` on the 1st).
 5. Pings the Uptime Kuma heartbeat. A failure posts the failing step to Discord and skips the heartbeat.
 
 Temp files live in a private `mktemp` directory and are deleted on exit.
@@ -23,7 +23,7 @@ Temp files live in a private `mktemp` directory and are deleted on exit.
 
 ### 1. Cloudflare R2
 
-- Create a private bucket `err-backups` (no custom domain).
+- Create a private bucket `err-backup` (no custom domain).
 - Create a token `err-backup-writer` with **Object Read & Write** on that bucket only. Keep it separate from the app's token.
 - Add lifecycle rules: delete `daily/` after 30 days, `monthly/` after 365 days. The script never deletes anything.
 
@@ -48,7 +48,7 @@ endpoint = https://<account-id>.r2.cloudflarestorage.com
 acl = private
 ```
 
-Check it: `rclone lsd r2:` should list `err-backups`.
+Check it: `rclone lsd r2:` should list `err-backup`.
 
 ### 4. Encryption passphrase
 
@@ -83,7 +83,7 @@ crontab -l 2>/dev/null; crontab ops/backup.cron   # the second command REPLACES 
 
 ```bash
 /opt/err/backup.sh
-rclone ls r2:err-backups/daily | tail -2
+rclone ls r2:err-backup/daily | tail -2
 ```
 
 Expect `backup ok: err-<stamp>.dump.gpg`, two files in R2, and the Kuma monitor turning green. Then do a scratch restore (see `docs/operations/storage-and-backups.mdx#restore`) to prove the passphrase and archive work. Repeat monthly.

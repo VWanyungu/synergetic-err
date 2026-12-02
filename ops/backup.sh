@@ -39,10 +39,10 @@ STEP="checksum"   # of the encrypted file, so it can be verified before decrypti
 
 STEP="upload"
 for f in "$NAME" "$NAME.sha256"; do
-  rclone copyto "$TMP/$f" "r2:err-backups/daily/$f" --s3-no-check-bucket
+  rclone copyto "$TMP/$f" "r2:err-backup/daily/$f" --s3-no-check-bucket
   # Keep the 1st-of-month backup for 12 months (R2 lifecycle rule on monthly/)
   if [ "$(date -u +%d)" = "01" ]; then
-    rclone copyto "r2:err-backups/daily/$f" "r2:err-backups/monthly/$f"
+    rclone copyto "r2:err-backup/daily/$f" "r2:err-backup/monthly/$f"
   fi
 done
 
