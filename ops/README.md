@@ -1,0 +1,102 @@
+# ops
+
+Scripts that run on the production VPS, outside the app containers.
+
+| File | Purpose |
+|---|---|
+| `backup.sh` | Nightly Postgres backup: dump, verify, encrypt, checksum, upload to Cloudflare R2 |
+| `backup.cron` | Cron entry that runs it at 23:00 UTC (02:00 EAT) |
+
+Background, retention and the restore procedure: `docs/operations/storage-and-backups.mdx` and `docs/operations/runbook.mdx`.
+
+## What the backup does
+
+1. `pg_dump --format=custom` inside the running `db` container.
+2. Fails if the dump is under 10 KB, then runs `pg_restore --list` to prove the archive is valid.
+3. Encrypts it with `gpg` (symmetric) and writes a SHA-256 checksum of the encrypted file.
+4. Uploads `err-<stamp>.dump.gpg` and `.sha256` to `r2:err-backups/daily/` (also to `monthly/` on the 1st).
+5. Pings the Uptime Kuma heartbeat. A failure posts the failing step to Discord and skips the heartbeat.
+
+Temp files live in a private `mktemp` directory and are deleted on exit.
+
+## Setup (once, on the VPS, as the `deploy` user)
+
+### 1. Cloudflare R2
+
+- Create a private bucket `err-backups` (no custom domain).
+- Create a token `err-backup-writer` with **Object Read & Write** on that bucket only. Keep it separate from the app's token.
+- Add lifecycle rules: delete `daily/` after 30 days, `monthly/` after 365 days. The script never deletes anything.
+
+### 2. Install tools
+
+```bash
+sudo apt install -y gpg curl
+curl https://rclone.org/install.sh | sudo bash
+```
+
+### 3. Configure rclone
+
+`~/.config/rclone/rclone.conf`:
+
+```ini
+[r2]
+type = s3
+provider = Cloudflare
+access_key_id = <err-backup-writer key>
+secret_access_key = <err-backup-writer secret>
+endpoint = https://<account-id>.r2.cloudflarestorage.com
+acl = private
+```
+
+Check it: `rclone lsd r2:` should list `err-backups`.
+
+### 4. Encryption passphrase
+
+```bash
+umask 077
+openssl rand -base64 32 > /opt/err/backup.passphrase
+```
+
+Copy the passphrase into the team password manager and keep an offline copy. **Without it the backups cannot be restored.**
+
+### 5. Add to `/var/www/synergetic-err/.env`
+
+```bash
+GPG_PASSPHRASE_FILE=/opt/err/backup.passphrase   # required
+BACKUP_HEARTBEAT_URL="https://<kuma-host>/api/push/<token>?status=up&msg=OK&ping="   # optional, keep the quotes
+DISCORD_WEBHOOK_URL="https://discord.com/api/webhooks/..."                            # optional, failure alerts
+```
+
+Create the Push monitor in Uptime Kuma first (name `Nightly backup`, interval 93600 s). See `monitoring/README.md`.
+
+### 6. Install the script and cron entry
+
+From a checkout of this repo:
+
+```bash
+install -m 700 ops/backup.sh /opt/err/backup.sh
+sudo touch /var/log/err-backup.log && sudo chown deploy /var/log/err-backup.log
+crontab -l 2>/dev/null; crontab ops/backup.cron   # the second command REPLACES the crontab; use `crontab -e` if it already has entries
+```
+
+### 7. Run it once and verify
+
+```bash
+/opt/err/backup.sh
+rclone ls r2:err-backups/daily | tail -2
+```
+
+Expect `backup ok: err-<stamp>.dump.gpg`, two files in R2, and the Kuma monitor turning green. Then do a scratch restore (see `docs/operations/storage-and-backups.mdx#restore`) to prove the passphrase and archive work. Repeat monthly.
+
+## Updating
+
+`backup.sh` on the VPS is a copy. After changing it in the repo, run `install -m 700 ops/backup.sh /opt/err/backup.sh` again.
+
+## Troubleshooting
+
+| Symptom | Likely cause |
+|---|---|
+| `GPG_PASSPHRASE_FILE is not set` | Missing from `.env` |
+| `dump too small` | Wrong `DB_NAME`/`DB_USER`, or the `db` container is not running |
+| `rclone` error on upload | Wrong token, endpoint or bucket name; check with `rclone lsd r2:` |
+| Kuma monitor is red | The backup failed or cron did not run: `tail /var/log/err-backup.log` |
