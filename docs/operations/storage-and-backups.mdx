@@ -88,7 +88,7 @@ acl = private
 Schedule it with cron (`crontab -e` as `root`), at 02:00 East Africa Time:
 
 ```cron
-0 23 * * * /root/www/enterprise-risk-register/ops/backup.sh >> /var/log/err-backup.log 2>&1
+0 23 * * * /root/www/enterprise-risk-register/ops/backup.sh >> /root/www/enterprise-risk-register/ops/backup.log 2>&1
 ```
 
 The server runs on UTC, so 23:00 UTC is 02:00 EAT.

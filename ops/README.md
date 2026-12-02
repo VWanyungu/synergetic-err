@@ -99,4 +99,4 @@ Expect `backup ok: err-<stamp>.dump.gpg`, two files in R2, and the Kuma monitor 
 | `GPG_PASSPHRASE_FILE is not set` | Missing from `.env` |
 | `dump too small` | Wrong `DB_NAME`/`DB_USER`, or the `db` container is not running |
 | `rclone` error on upload | Wrong token, endpoint or bucket name; check with `rclone ls r2:err-backup` |
-| Kuma monitor is red | The backup failed or cron did not run: `tail /var/log/err-backup.log` |
+| Kuma monitor is red | The backup failed or cron did not run: `tail ops/backup.log` |

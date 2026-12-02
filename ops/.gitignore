@@ -1,2 +1,3 @@
 # Secrets kept next to the backup script; never commit
 backup.passphrase
+backup.log
