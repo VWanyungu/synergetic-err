@@ -1,27 +1,51 @@
 #!/usr/bin/env bash
 # Nightly Postgres backup to Cloudflare R2. Install on the VPS as /opt/err/backup.sh (mode 700, owner deploy).
-# Needs rclone with an [r2] remote; see docs/operations/storage-and-backups.mdx. Schedule with ops/backup.cron.
+# Needs rclone (an [r2] remote) and gpg on the host. See docs/operations/storage-and-backups.mdx. Schedule with ops/backup.cron.
+# .env must define DB_USER, DB_NAME and GPG_PASSPHRASE_FILE (path to a file holding the passphrase, mode 600).
+# Optional in .env: BACKUP_HEARTBEAT_URL (Uptime Kuma push URL), DISCORD_WEBHOOK_URL (failure alerts).
 set -euo pipefail
 cd /var/www/synergetic-err
 set -a; . ./.env; set +a
+: "${GPG_PASSPHRASE_FILE:?GPG_PASSPHRASE_FILE is not set}"
 
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
-FILE="/tmp/err-${STAMP}.sql.gz"
-trap 'rm -f "$FILE"' EXIT
+NAME="err-${STAMP}.dump.gpg"
+TMP=$(mktemp -d /tmp/err-backup.XXXXXX)   # mode 700
+trap 'rm -rf "$TMP"' EXIT
 
-# Consistent logical dump, taken inside the running database container
-docker compose exec -T db pg_dump -U "$DB_USER" -d "$DB_NAME" --no-owner --format=plain | gzip -9 > "$FILE"
+STEP=setup
+on_error() {
+  echo "backup FAILED at step: $STEP" >&2
+  [ -z "${DISCORD_WEBHOOK_URL:-}" ] || curl -fsS -H 'content-type: application/json' \
+    -d "{\"content\":\"err-backup FAILED at step: ${STEP}\"}" "$DISCORD_WEBHOOK_URL" > /dev/null || true
+}
+trap on_error ERR
 
-# A dump under 10 KB is almost certainly an error, not a database
-[ "$(stat -c%s "$FILE")" -gt 10240 ] || { echo "dump too small" >&2; exit 1; }
+STEP="pg_dump"   # custom format: compressed, and restorable table by table with pg_restore
+docker compose exec -T db pg_dump -U "$DB_USER" -d "$DB_NAME" --no-owner --format=custom > "$TMP/dump"
 
-rclone copyto "$FILE" "r2:err-backups/daily/err-${STAMP}.sql.gz" --s3-no-check-bucket
+STEP="size check"   # a dump under 10 KB is almost certainly an error, not a database
+[ "$(stat -c%s "$TMP/dump")" -gt 10240 ] || { echo "dump too small" >&2; false; }
 
-# Keep the 1st-of-month dump for 12 months (R2 lifecycle rule on monthly/)
-if [ "$(date -u +%d)" = "01" ]; then
-  rclone copyto "r2:err-backups/daily/err-${STAMP}.sql.gz" "r2:err-backups/monthly/err-${STAMP}.sql.gz"
-fi
+STEP="pg_restore --list"   # proves the archive is structurally valid
+docker compose exec -T db pg_restore --list < "$TMP/dump" > /dev/null
 
-# Tell the monitor it worked. Silence means it did not.
+STEP="encrypt"
+gpg --batch --yes --pinentry-mode loopback --passphrase-file "$GPG_PASSPHRASE_FILE" \
+  --symmetric -o "$TMP/$NAME" "$TMP/dump"
+
+STEP="checksum"   # of the encrypted file, so it can be verified before decrypting
+(cd "$TMP" && sha256sum "$NAME" > "$NAME.sha256")
+
+STEP="upload"
+for f in "$NAME" "$NAME.sha256"; do
+  rclone copyto "$TMP/$f" "r2:err-backups/daily/$f" --s3-no-check-bucket
+  # Keep the 1st-of-month backup for 12 months (R2 lifecycle rule on monthly/)
+  if [ "$(date -u +%d)" = "01" ]; then
+    rclone copyto "r2:err-backups/daily/$f" "r2:err-backups/monthly/$f"
+  fi
+done
+
+STEP="heartbeat"   # silence means the backup did not complete
 [ -z "${BACKUP_HEARTBEAT_URL:-}" ] || curl -fsS "$BACKUP_HEARTBEAT_URL" > /dev/null
-echo "backup ok: err-${STAMP}.sql.gz"
+echo "backup ok: $NAME"
