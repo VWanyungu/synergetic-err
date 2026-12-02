@@ -6,8 +6,9 @@ Scripts that run on the production VPS, outside the app containers.
 |---|---|
 | `backup.sh` | Nightly Postgres backup: dump, verify, encrypt, checksum, upload to Cloudflare R2 |
 | `backup.cron` | Cron entry that runs it at 23:00 UTC (02:00 EAT) |
+| `RESTORE.md` | Step-by-step guide to restoring from an encrypted dump |
 
-Background, retention and the restore procedure: `docs/operations/storage-and-backups.mdx` and `docs/operations/runbook.mdx`.
+Restoring a backup: [RESTORE.md](RESTORE.md). Background and retention: `docs/operations/storage-and-backups.mdx`; incident procedure: `docs/operations/runbook.mdx`.
 
 ## What the backup does
 
