@@ -36,10 +36,10 @@ flowchart LR
   BE --> R2[(R2)]
 ```
 
-- `backend` and `frontend` join two networks: the private `err-network`, and the `caddy` network shared with your Caddy container. Caddy reaches them as `err-backend:8080` and `err-frontend:3003`.
+- `backend` and `frontend` join two networks: the private `err-network`, and the `internet-facing` network shared with your Caddy container. Caddy reaches them as `err-backend:8080` and `err-frontend:3003`.
 - `db` and `redis` are on `err-network` only. Caddy cannot reach them, and neither can anything else outside Compose.
 - **No service publishes a port on the host.** The only open ports on the VPS are Caddy's 80 and 443.
-- Create the shared network once: `docker network create caddy`. If yours has another name, set `CADDY_NETWORK` in `.env`.
+- Create the shared network once: `docker network create internet-facing`. The compose files expect that exact name.
 
 ## Before the first deploy
 
@@ -163,7 +163,7 @@ All configuration lives in `.env` on the VPS, which is never committed and never
 
 | Group | Variables | Notes |
 |---|---|---|
-| Runtime | `NODE_ENV=production`, `FRONTEND_URL`, `BACKEND_URL`, `CORS_ORIGIN`, `NEXT_PUBLIC_API_URL`, `CADDY_NETWORK` (only if not `caddy`) | |
+| Runtime | `NODE_ENV=production`, `FRONTEND_URL`, `BACKEND_URL`, `CORS_ORIGIN`, `NEXT_PUBLIC_API_URL` | |
 | Database | `DB_USER`, `DB_PASSWORD`, `DB_NAME` | long random password |
 | Auth | `ACCESS_TOKEN_SECRET`, `REFRESH_TOKEN_SECRET`, `FORGOT_PASSWORD_TOKEN_SECRET` | each 48+ random characters, all different. Rotating one signs everyone out. |
 | Files | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_BUCKET_NAME`, `R2_PUBLIC_URL` | see [Storage and backups](/operations/storage-and-backups) |
