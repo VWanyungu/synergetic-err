@@ -268,7 +268,7 @@ Rolling back code does not roll back the database:
 
 `bun run migrate:rollback` undoes the last batch, but only if every `down` in it is correct and no data depends on it. Treat it as a last resort, and not without a fresh backup.
 
-Before a risky release, take a backup so there is a known restore point: `/opt/err/backup.sh`.
+Before a risky release, take a backup so there is a known restore point: `/root/www/enterprise-risk-register/ops/backup.sh`.
 
 ## Go-live checklist
 

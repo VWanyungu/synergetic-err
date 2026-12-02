@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Nightly Postgres backup to Cloudflare R2. Install on the VPS as /opt/err/backup.sh (mode 700, owner deploy).
+# Nightly Postgres backup to Cloudflare R2. Runs in place from the repo checkout (ops/), as the user that owns the checkout.
 # Needs rclone (an [r2] remote) and gpg on the host. See docs/operations/storage-and-backups.mdx. Schedule with ops/backup.cron.
 # .env must define DB_USER, DB_NAME and GPG_PASSPHRASE_FILE (path to a file holding the passphrase, mode 600).
 # Optional in .env: BACKUP_HEARTBEAT_URL (Uptime Kuma push URL), DISCORD_WEBHOOK_URL (failure alerts).
 set -euo pipefail
-cd /var/www/synergetic-err
+cd "$(dirname "$(readlink -f "$0")")/.."   # repo root: holds .env and the compose files
 set -a; . ./.env; set +a
 : "${GPG_PASSPHRASE_FILE:?GPG_PASSPHRASE_FILE is not set}"
 

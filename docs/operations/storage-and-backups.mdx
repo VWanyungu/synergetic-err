@@ -71,9 +71,9 @@ Create `err-backup` (private, no custom domain) and a second token, `err-backup-
 
 ### The backup script
 
-The script lives in the repo at [`ops/backup.sh`](https://github.com/VWanyungu/synergetic-err/blob/staging/ops/backup.sh). Install it on the VPS as `/opt/err/backup.sh` (mode `700`, owned by `deploy`). It needs `rclone` and `gpg`. Each night it takes a custom-format `pg_dump`, checks it with `pg_restore --list`, encrypts it, writes a SHA-256 checksum, uploads both to R2 and pings the heartbeat. Any failure posts the failing step to Discord when `DISCORD_WEBHOOK_URL` is set.
+The script lives in the repo at [`ops/backup.sh`](https://github.com/VWanyungu/synergetic-err/blob/staging/ops/backup.sh). It runs in place from the checkout on the VPS (`/root/www/enterprise-risk-register/ops/backup.sh`, mode `700`). It needs `rclone` and `gpg`. Each night it takes a custom-format `pg_dump`, checks it with `pg_restore --list`, encrypts it, writes a SHA-256 checksum, uploads both to R2 and pings the heartbeat. Any failure posts the failing step to Discord when `DISCORD_WEBHOOK_URL` is set.
 
-`~/.config/rclone/rclone.conf` for the `deploy` user:
+`~/.config/rclone/rclone.conf` for the user that runs the backup (`root`):
 
 ```ini
 [r2]
@@ -85,10 +85,10 @@ endpoint = https://<account-id>.r2.cloudflarestorage.com
 acl = private
 ```
 
-Schedule it with cron (`crontab -e` as `deploy`), at 02:00 East Africa Time:
+Schedule it with cron (`crontab -e` as `root`), at 02:00 East Africa Time:
 
 ```cron
-0 23 * * * /opt/err/backup.sh >> /var/log/err-backup.log 2>&1
+0 23 * * * /root/www/enterprise-risk-register/ops/backup.sh >> /var/log/err-backup.log 2>&1
 ```
 
 The server runs on UTC, so 23:00 UTC is 02:00 EAT.

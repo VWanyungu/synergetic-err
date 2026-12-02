@@ -19,7 +19,7 @@ Background, retention and the restore procedure: `docs/operations/storage-and-ba
 
 Temp files live in a private `mktemp` directory and are deleted on exit.
 
-## Setup (once, on the VPS, as the `deploy` user)
+## Setup (once, on the VPS, as `root`, in the repo checkout at `/root/www/enterprise-risk-register`)
 
 ### 1. Cloudflare R2
 
@@ -54,35 +54,35 @@ Check it: `rclone ls r2:err-backup` should list the bucket contents (empty at fi
 
 ```bash
 umask 077
-openssl rand -base64 32 > /opt/err/backup.passphrase
+openssl rand -base64 32 > /root/www/enterprise-risk-register/ops/backup.passphrase
 ```
 
 Copy the passphrase into the team password manager and keep an offline copy. **Without it the backups cannot be restored.**
 
-### 5. Add to `/var/www/synergetic-err/.env`
+### 5. Add to `/root/www/enterprise-risk-register/.env`
 
 ```bash
-GPG_PASSPHRASE_FILE=/opt/err/backup.passphrase   # required
+GPG_PASSPHRASE_FILE=/root/www/enterprise-risk-register/ops/backup.passphrase   # required
 BACKUP_HEARTBEAT_URL="https://<kuma-host>/api/push/<token>?status=up&msg=OK&ping="   # optional, keep the quotes
 DISCORD_WEBHOOK_URL="https://discord.com/api/webhooks/..."                            # optional, failure alerts
 ```
 
 Create the Push monitor in Uptime Kuma first (name `Nightly backup`, interval 93600 s). See `monitoring/README.md`.
 
-### 6. Install the script and cron entry
+### 6. Make it executable and install the cron entry
 
-From a checkout of this repo:
+The script runs in place from the checkout, so there is nothing to copy. `ops/backup.passphrase` is git-ignored by `ops/.gitignore`.
 
 ```bash
-install -m 700 ops/backup.sh /opt/err/backup.sh
-sudo touch /var/log/err-backup.log && sudo chown deploy /var/log/err-backup.log
-crontab -l 2>/dev/null; crontab ops/backup.cron   # the second command REPLACES the crontab; use `crontab -e` if it already has entries
+cd /root/www/enterprise-risk-register
+chmod 700 ops/backup.sh
+crontab -l 2>/dev/null; crontab ops/backup.cron   # the second command REPLACES root's crontab; use `crontab -e` if it already has entries
 ```
 
 ### 7. Run it once and verify
 
 ```bash
-/opt/err/backup.sh
+ops/backup.sh
 rclone ls r2:err-backup/daily | tail -2
 ```
 
@@ -90,7 +90,7 @@ Expect `backup ok: err-<stamp>.dump.gpg`, two files in R2, and the Kuma monitor 
 
 ## Updating
 
-`backup.sh` on the VPS is a copy. After changing it in the repo, run `install -m 700 ops/backup.sh /opt/err/backup.sh` again.
+`git pull` in the checkout updates the script. Keep it executable (`chmod 700 ops/backup.sh`).
 
 ## Troubleshooting
 
