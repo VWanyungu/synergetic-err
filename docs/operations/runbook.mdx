@@ -65,12 +65,15 @@ docker compose stop backend frontend
 docker compose exec -T db pg_dump -U "$DB_USER" -d "$DB_NAME" | gzip > /tmp/pre-restore-$(date -u +%Y%m%dT%H%M%SZ).sql.gz
 
 # 3. Fetch the backup you chose
-rclone copyto r2:err-backups/daily/err-<stamp>.sql.gz /tmp/restore.sql.gz
+rclone copyto r2:err-backup/daily/err-<stamp>.dump.gpg /tmp/err-<stamp>.dump.gpg
+rclone copyto r2:err-backup/daily/err-<stamp>.dump.gpg.sha256 /tmp/err-<stamp>.dump.gpg.sha256
+(cd /tmp && sha256sum -c err-<stamp>.dump.gpg.sha256)
+gpg --batch --pinentry-mode loopback --passphrase-file "$GPG_PASSPHRASE_FILE" -o /tmp/restore.dump -d /tmp/err-<stamp>.dump.gpg
 
 # 4. Replace the database
 docker compose exec -T db psql -U "$DB_USER" -d postgres -c "DROP DATABASE \"$DB_NAME\" WITH (FORCE);"
 docker compose exec -T db psql -U "$DB_USER" -d postgres -c "CREATE DATABASE \"$DB_NAME\";"
-gunzip -c /tmp/restore.sql.gz | docker compose exec -T db psql -U "$DB_USER" -d "$DB_NAME"
+docker compose exec -T db pg_restore -U "$DB_USER" -d "$DB_NAME" --no-owner < /tmp/restore.dump
 
 # 5. Bring the app back on an image that matches the restored schema, then check
 IMAGE_TAG=<sha-matching-the-backup> docker compose up -d

@@ -9,7 +9,7 @@ Cloudflare R2 holds three kinds of data in three buckets, each with its own acce
 |---|---|---|---|
 | `err-attachments` | risk attachments | the backend | **private**: only through signed links the API issues |
 | `err-public` | profile pictures and banners | the backend | public, from `files.err.example.com` |
-| `err-backups` | nightly database dumps | the backup script | nobody but the backup tokens |
+| `err-backup` | nightly database dumps | the backup script | nobody but the backup tokens |
 
 R2 has no egress fees and speaks the S3 API, so the backend uses `@aws-sdk/client-s3` against `https://<account-id>.r2.cloudflarestorage.com`.
 
@@ -67,35 +67,13 @@ If these are missing, profile uploads fail with a clear error and attachments ar
 
 ### Create it
 
-Create `err-backups` (private, no custom domain) and a second token, `err-backup-writer`, with **Object Read & Write** scoped to this bucket only. Keep it separate from the app's token so a leaked app credential cannot delete backups.
+Create `err-backup` (private, no custom domain) and a second token, `err-backup-writer`, with **Object Read & Write** scoped to this bucket only. Keep it separate from the app's token so a leaked app credential cannot delete backups.
 
 ### The backup script
 
-Install once on the VPS as `/opt/err/backup.sh` (mode `700`, owned by `deploy`). It needs `rclone`.
+The script lives in the repo at [`ops/backup.sh`](https://github.com/VWanyungu/synergetic-err/blob/staging/ops/backup.sh). It runs in place from the checkout on the VPS (`/root/www/enterprise-risk-register/ops/backup.sh`, mode `700`). It needs `rclone` and `gpg`. Each night it takes a custom-format `pg_dump`, checks it with `pg_restore --list`, encrypts it, writes a SHA-256 checksum, uploads both to R2 and pings the heartbeat. Any failure posts the failing step to Discord when `DISCORD_WEBHOOK_URL` is set.
 
-```bash
-#!/usr/bin/env bash
-set -euo pipefail
-cd /var/www/synergetic-err
-set -a; . ./.env; set +a
-
-STAMP=$(date -u +%Y%m%dT%H%M%SZ)
-FILE="/tmp/err-${STAMP}.sql.gz"
-
-# Consistent logical dump, compressed, taken inside the running database container
-docker compose exec -T db pg_dump -U "$DB_USER" -d "$DB_NAME" --no-owner --format=plain | gzip -9 > "$FILE"
-
-# A dump under 10 KB is almost certainly an error, not a database
-[ "$(stat -c%s "$FILE")" -gt 10240 ] || { echo "dump too small"; exit 1; }
-
-rclone copyto "$FILE" "r2:err-backups/daily/err-${STAMP}.sql.gz" --s3-no-check-bucket
-rm -f "$FILE"
-
-# Tell the monitor it worked (see Monitoring). Silence means it did not.
-curl -fsS "$BACKUP_HEARTBEAT_URL" > /dev/null
-```
-
-`~/.config/rclone/rclone.conf` for the `deploy` user:
+`~/.config/rclone/rclone.conf` for the user that runs the backup (`root`):
 
 ```ini
 [r2]
@@ -107,10 +85,10 @@ endpoint = https://<account-id>.r2.cloudflarestorage.com
 acl = private
 ```
 
-Schedule it with cron (`crontab -e` as `deploy`), at 02:00 East Africa Time:
+Schedule it with cron (`crontab -e` as `root`), at 02:00 East Africa Time:
 
 ```cron
-0 23 * * * /opt/err/backup.sh >> /var/log/err-backup.log 2>&1
+0 23 * * * /root/www/enterprise-risk-register/ops/backup.sh >> /root/www/enterprise-risk-register/ops/backup.log 2>&1
 ```
 
 The server runs on UTC, so 23:00 UTC is 02:00 EAT.
@@ -127,34 +105,34 @@ The server runs on UTC, so 23:00 UTC is 02:00 EAT.
 
 ### Retention
 
-Use R2 lifecycle rules on `err-backups`, so no script does deletion and the writer token never needs delete rights:
+Use R2 lifecycle rules on `err-backup`, so no script does deletion and the writer token never needs delete rights:
 
 | Prefix | Keep | How |
 |---|---|---|
 | `daily/` | 30 days | lifecycle rule: delete after 30 days |
 | `monthly/` | 12 months | on the 1st of each month, copy that night's file to `monthly/` and give the prefix a 365-day rule |
 
-```bash
-# add to the end of backup.sh
-[ "$(date -u +%d)" = "01" ] && rclone copyto "r2:err-backups/daily/err-${STAMP}.sql.gz" "r2:err-backups/monthly/err-${STAMP}.sql.gz"
-```
+The script copies the 1st-of-month backup to `monthly/` itself.
 
 ### Encryption
 
-Backups hold every user's name and email and all risk content. R2 encrypts at rest, but for defence in depth encrypt the dump before upload with `age` or `gpg` and keep the key in the password manager and offline. A backup you cannot decrypt is not a backup, so test the restore with the encrypted file.
+Backups hold every user's name and email and all risk content, so the script encrypts each dump with `gpg` (symmetric) before upload. Put the passphrase in a file on the VPS (mode `600`), set `GPG_PASSPHRASE_FILE` in `.env` to its path, and keep a copy of the passphrase in the password manager and offline. A backup you cannot decrypt is not a backup, so the monthly scratch restore below uses the encrypted file.
 
 ## Restore
 
 Always restore into a scratch database first and look at the data before touching production.
 
 ```bash
-# 1. Fetch the newest dump
-rclone ls r2:err-backups/daily | sort -k2 | tail -3
-rclone copyto r2:err-backups/daily/err-<stamp>.sql.gz /tmp/restore.sql.gz
+# 1. Fetch the newest dump and its checksum, then verify and decrypt
+rclone ls r2:err-backup/daily | sort -k2 | tail -4
+rclone copyto r2:err-backup/daily/err-<stamp>.dump.gpg /tmp/err-<stamp>.dump.gpg
+rclone copyto r2:err-backup/daily/err-<stamp>.dump.gpg.sha256 /tmp/err-<stamp>.dump.gpg.sha256
+(cd /tmp && sha256sum -c err-<stamp>.dump.gpg.sha256)
+gpg --batch --pinentry-mode loopback --passphrase-file "$GPG_PASSPHRASE_FILE" -o /tmp/restore.dump -d /tmp/err-<stamp>.dump.gpg
 
 # 2. Restore into a scratch database
-docker compose exec -T db psql -U "$DB_USER" -c 'CREATE DATABASE err_restore;'
-gunzip -c /tmp/restore.sql.gz | docker compose exec -T db psql -U "$DB_USER" -d err_restore
+docker compose exec -T db psql -U "$DB_USER" -d postgres -c 'CREATE DATABASE err_restore;'
+docker compose exec -T db pg_restore -U "$DB_USER" -d err_restore --no-owner < /tmp/restore.dump
 
 # 3. Sanity check
 docker compose exec -T db psql -U "$DB_USER" -d err_restore -c \

@@ -3,10 +3,10 @@
 import { useRef, useState } from "react";
 import { Check, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { useOutsideClick } from "@/hooks/use-outside-click";
-import { SHEET } from "@/components/ui/sheet";
+import { BELOW, clampToViewport } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
-const MENU = cn(SHEET, "absolute top-full z-30 mt-2 rounded-xl border border-line bg-surface shadow-[0_8px_24px_rgba(17,17,17,0.05),0_1px_3px_rgba(17,17,17,0.04)]");
+const MENU = cn(BELOW, "absolute top-full z-30 mt-2 rounded-xl border border-line bg-surface shadow-[0_8px_24px_rgba(17,17,17,0.05),0_1px_3px_rgba(17,17,17,0.04)]");
 const PILL_PRIMARY = "btn-primary btn-auto";
 
 function Footer({ onClear, onApply }: { onClear: () => void; onApply: () => void }) {
@@ -45,7 +45,7 @@ export function CheckMenu<T extends string>({
   const toggle = (id: T) => setDraft((d) => (d.includes(id) ? d.filter((x) => x !== id) : [...d, id]));
 
   return (
-    <div className={cn(MENU, "w-[264px] px-2 pb-2.5 pt-3", align === "right" ? "right-0" : "left-0")} role="dialog">
+    <div ref={clampToViewport} className={cn(MENU, "w-[264px] px-2 pb-2.5 pt-3", align === "right" ? "right-0" : "left-0")} role="dialog">
       {options.map((o) => {
         const checked = draft.includes(o.id);
         return (
@@ -100,7 +100,7 @@ export function DateMenu({
   const key = (i: number) => `${year}-${String(i + 1).padStart(2, "0")}`;
 
   return (
-    <div className={cn(MENU, "flex w-[304px] flex-col gap-3.5 px-4 pb-3 pt-4", align === "right" ? "right-0" : "left-0")} role="dialog">
+    <div ref={clampToViewport} className={cn(MENU, "flex w-[304px] flex-col gap-3.5 px-4 pb-3 pt-4", align === "right" ? "right-0" : "left-0")} role="dialog">
       <div className="flex items-center justify-between">
         <button
           type="button"

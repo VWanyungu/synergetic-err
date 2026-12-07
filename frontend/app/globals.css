@@ -173,3 +173,12 @@ body {
     animation: none;
   }
 }
+
+/* iOS Safari zooms the page when a focused field's font size is under 16px. Unlayered, so it beats Tailwind's utility sizes. */
+@media (max-width: 767px), (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}

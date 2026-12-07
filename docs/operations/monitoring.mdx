@@ -180,7 +180,7 @@ Create a webhook in the Discord channel (Channel settings, Integrations, Webhook
 | Backend and frontend | `docker compose logs`, JSON files rotated at 10 MB x 5 per container | about a week |
 | Backend access log | `morgan` in `combined` format, in the backend's output | same |
 | Caddy | `docker logs caddy`. Add a `log` block to the Caddyfile for JSON access logs. | same |
-| Backup job | `/var/log/err-backup.log`, rotated weekly | 4 weeks |
+| Backup job | `ops/backup.log` in the checkout, one line a night (a few more on failure), so no rotation needed | indefinitely |
 
 ```bash
 docker compose logs --since 30m backend | grep -i error
@@ -197,7 +197,7 @@ The app also keeps records people can see, which help when diagnosing: each risk
 | When | Check | Owner |
 |---|---|---|
 | Weekly | Grafana host dashboard: disk trend, memory, restarts, overdue actions | on-call |
-| Weekly | 7 backup files exist in `r2:err-backups/daily` | on-call |
+| Weekly | 7 backup files exist in `r2:err-backup/daily` | on-call |
 | Monthly | restore drill into a scratch database | on-call |
 | Monthly | `apt list --upgradable`, Docker image updates, dependency audit | on-call |
 | Quarterly | review alert noise: delete or retune any alert nobody acted on | team |
