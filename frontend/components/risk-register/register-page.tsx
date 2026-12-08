@@ -141,7 +141,8 @@ export function RegisterPage({ mode, id }: { mode: "department" | "division"; id
           onMitigation={pickMitigation}
           onClear={clearAll}
           onClose={() => setPanelOpen(false)}
-          canClear={activeCount > 0 || !!filters.q}
+          canClear={activeCount > 0}
+          count={activeCount}
         />
       )}
       <ActiveFilters chips={chips} onClearAll={clearAll} />
