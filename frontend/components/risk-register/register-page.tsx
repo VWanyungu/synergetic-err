@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Dropdown } from "@/components/ui/dropdown";
 import { ActiveFilters, PageHeader, SearchBar, type Chip } from "@/components/risk-register/controls";
-import { currentMonth, DateFilter, monthLabel } from "@/components/risk-register/filter-menus";
+import { FilterButton, FilterPanel, MITIGATION, ORDERS } from "@/components/risk-register/filter-panel";
+import { currentMonth, monthLabel } from "@/components/risk-register/filter-menus";
 import { RiskTable } from "@/components/risk-register/risk-table";
 import { RisksEmpty } from "@/components/risks/risks-empty";
 import { DEFAULT_FILTERS, PER_PAGE, statusFiltered, useRiskRegister, type RegisterFilters } from "@/hooks/queries/use-risk-register";
@@ -14,28 +14,6 @@ import { usePeriod } from "@/contexts/period-context";
 import { useDepartments } from "@/hooks/queries/use-risks";
 import { useMe } from "@/hooks/queries/use-me";
 import { isDivisionLead } from "@/lib/roles";
-
-// Mitigation is the risk's chosen response.
-const MITIGATION = [
-  { id: "", name: "Any" },
-  { id: "accept", name: "Accept" },
-  { id: "mitigate", name: "Mitigate" },
-  { id: "transfer", name: "Transfer" },
-  { id: "avoid", name: "Avoid" },
-  // Not a response but a gap: risks that have no mitigation plan at all.
-  { id: "noPlan", name: "No mitigation plan" },
-];
-
-const ORDERS = [
-  { id: "latest", name: "Latest" },
-  { id: "rating_desc", name: "Highest rating" },
-  { id: "rating_asc", name: "Lowest rating" },
-  { id: "reviewed", name: "Last reviewed" },
-  { id: "title", name: "Title (A to Z)" },
-  { id: "department", name: "Department" },
-  { id: "owner", name: "Owner" },
-  { id: "status", name: "Status" },
-];
 
 // Switching register (a department, a division) remounts the page, which would drop every filter you had on.
 // The filters are parked here just before navigating and picked up by the next page.
@@ -47,6 +25,7 @@ let carried: RegisterFilters | null = null;
  */
 export function RegisterPage({ mode, id }: { mode: "department" | "division"; id: string }) {
   const router = useRouter();
+  const [panelOpen, setPanelOpen] = useState(false);
   const division = mode === "division";
   const { month, setMonth } = usePeriod();
   // The dashboard links here with filters already chosen (category, review, response) and every status shown.
@@ -125,6 +104,8 @@ export function RegisterPage({ mode, id }: { mode: "department" | "division"; id
   };
 
   const hasFilters = chips.length > 0;
+  // Fixed chips (the register being viewed) and the search text are not what the Filters panel controls.
+  const activeCount = chips.filter((c) => c.onRemove && !["register", "division", "q"].includes(c.id)).length;
   const from = data ? (data.page - 1) * data.perPage + 1 : 0;
   const to = data ? Math.min(data.page * data.perPage, data.total) : 0;
   const noun = data?.total === 1 ? "risk" : "risks";
@@ -143,19 +124,27 @@ export function RegisterPage({ mode, id }: { mode: "department" | "division"; id
             : (registers.data?.length ?? 0) > 1 ? { items: [{ id: "", name: "All departments" }, ...registers.data!.map((d) => ({ id: d.id, name: d.name }))], selectedId: routeDepartment, onSelect: (next) => switchTo(`/risks/register/${next || "all"}`) } : undefined
         }
       />
-      <SearchBar value={filters.q} onSearch={(q) => change({ q })} />
-      <ActiveFilters chips={chips} onClearAll={clearAll}>
-        <Dropdown
-          label="Category:"
-          align="right"
-          selectedId={filters.category}
-          items={[{ id: "", name: "All categories" }, ...(data?.facets.categories ?? []).map((c) => ({ id: c, name: c }))]}
-          onSelect={(category) => change({ category })}
+      <div className="flex items-center gap-2 sm:gap-3">
+        <div className="min-w-0 flex-1">
+          <SearchBar value={filters.q} onSearch={(q) => change({ q })} />
+        </div>
+        <FilterButton open={panelOpen} count={activeCount} onClick={() => setPanelOpen((o) => !o)} />
+      </div>
+      {panelOpen && (
+        <FilterPanel
+          filters={filters}
+          onChange={change}
+          categories={data?.facets.categories ?? []}
+          owners={owners.data?.owners ?? []}
+          departments={division ? (departments.data ?? []).map((d) => ({ id: d.id, name: d.name })) : undefined}
+          mitigation={mitigation}
+          onMitigation={pickMitigation}
+          onClear={clearAll}
+          onClose={() => setPanelOpen(false)}
+          canClear={activeCount > 0 || !!filters.q}
         />
-        <Dropdown label="Mitigation:" align="right" selectedId={mitigation} items={MITIGATION} onSelect={pickMitigation} />
-        <DateFilter label="Period" empty={monthLabel(currentMonth())} month={filters.month} onApply={(m) => change({ month: m })} />
-        <Dropdown label="Order:" align="right" selectedId={filters.sort} items={ORDERS} onSelect={(sort) => change({ sort })} />
-      </ActiveFilters>
+      )}
+      <ActiveFilters chips={chips} onClearAll={clearAll} />
 
       {register.isError ? (
         <p className="text-[14px] text-danger-fg">{register.error.message}</p>

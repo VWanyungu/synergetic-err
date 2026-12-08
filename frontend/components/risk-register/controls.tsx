@@ -92,29 +92,25 @@ export interface Chip {
   onRemove?: () => void;
 }
 
-export function ActiveFilters({ chips, onClearAll, children }: { chips: Chip[]; onClearAll: () => void; children: React.ReactNode }) {
+export function ActiveFilters({ chips, onClearAll }: { chips: Chip[]; onClearAll: () => void }) {
+  if (chips.length === 0) return null;
   return (
-    <div className="flex flex-col gap-3">
-      {chips.length > 0 && (
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-          <div className="flex flex-wrap items-center gap-2">
-            {chips.map((c) => (
-              <span key={c.id} className={cn(PILL, "flex items-center gap-1.5 bg-field py-1.5 pl-3 text-[14px] font-medium leading-[1.4]", c.onRemove ? "pr-2" : "pr-3")}>
-                {c.label}
-                {c.onRemove && (
-                  <button type="button" aria-label={`Remove ${c.label}`} onClick={c.onRemove} className="cursor-pointer">
-                    <X className="size-3" strokeWidth={2.5} />
-                  </button>
-                )}
-              </span>
-            ))}
-          </div>
-          <button type="button" onClick={onClearAll} className="shrink-0 cursor-pointer self-start py-1.5 text-[14px] font-medium text-brand hover:underline">
-            Clear filters
-          </button>
-        </div>
-      )}
-      <div className="flex flex-wrap items-center gap-2 sm:justify-end sm:gap-3">{children}</div>
+    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+      <div className="flex flex-wrap items-center gap-2">
+        {chips.map((c) => (
+          <span key={c.id} className={cn(PILL, "flex items-center gap-1.5 bg-field py-1.5 pl-3 text-[14px] font-medium leading-[1.4]", c.onRemove ? "pr-2" : "pr-3")}>
+            {c.label}
+            {c.onRemove && (
+              <button type="button" aria-label={`Remove ${c.label}`} onClick={c.onRemove} className="cursor-pointer">
+                <X className="size-3" strokeWidth={2.5} />
+              </button>
+            )}
+          </span>
+        ))}
+      </div>
+      <button type="button" onClick={onClearAll} className="shrink-0 cursor-pointer self-start py-1.5 text-[14px] font-medium text-brand hover:underline">
+        Clear filters
+      </button>
     </div>
   );
 }

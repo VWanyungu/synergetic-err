@@ -14,6 +14,8 @@
   --color-brand-hover: #004a1c;
   --color-brand-bg: #ebf5ee;
   --color-brand-line: #cfe6d6;
+  /* Muted tint of the logo's yellow-green (#90c838), for the filters button and panel. */
+  --color-lime-bg: #f5f8ea;
   --color-brand-text-muted: #004a1c;
   --color-danger-bg: #fdebec;
   --color-danger-fg: #9f2f2d;
@@ -52,6 +54,7 @@
   --color-brand-hover: #3dae69;
   --color-brand-bg: #14281c;
   --color-brand-line: #1f3a28;
+  --color-lime-bg: #1e2316;
   --color-brand-text-muted: #8fd6a4;
   --color-danger-bg: #2a1614;
   --color-danger-fg: #f0877f;
