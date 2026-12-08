@@ -53,7 +53,7 @@ export function Composer({ risk, onClose, onReopen }: { risk: RiskDetail; onClos
 
   const submit = () =>
     add.mutate({ body: text.trim(), attachmentIds: files.map((f) => f.id) }, {
-      onSuccess: () => { setText(""); setFiles([]); setTab("write"); toast.success("Comment added"); },
+      onSuccess: () => { setText(""); setFiles([]); setTab("write"); toast.success("Comment added and risk marked as reviewed"); },
       onError: (e) => toast.error(e.message),
     });
 
