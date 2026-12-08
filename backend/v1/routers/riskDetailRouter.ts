@@ -308,12 +308,16 @@ router.patch('/:id', async (req, res) => {
   }
 });
 
+const markReviewed = async (t: Knex.Transaction, riskId: string, actorId: string) => {
+  await t('risks').where({ id: riskId }).update({ last_reviewed_at: t.fn.now(), updated_at: t.fn.now() });
+  await log(t, riskId, actorId, 'reviewed');
+};
+
 router.post('/:id/review', async (req, res) => {
   try {
     const { risk, v } = await editable(req);
     await db.transaction(async (t) => {
-      await t('risks').where({ id: risk.id }).update({ last_reviewed_at: t.fn.now(), updated_at: t.fn.now() });
-      await log(t, risk.id, v.id, 'reviewed');
+      await markReviewed(t, risk.id, v.id);
     });
     ok(res, null, 'Marked as reviewed');
   } catch (err) {
@@ -410,7 +414,7 @@ router.post('/:id/transfer', async (req, res) => {
 router.post('/:id/comments', async (req, res) => {
   try {
     const id = check<string>(uuid, req.params.id);
-    await loadRisk(id);
+    const risk = await loadRisk(id);
     const b = check<{ body: string; attachmentIds: string[] }>(
       Joi.object({ body: Joi.string().trim().min(1).max(10000).required(), attachmentIds: Joi.array().items(Joi.string().uuid()).max(10).default([]) }),
       req.body,
@@ -419,6 +423,8 @@ router.post('/:id/comments', async (req, res) => {
       const [a] = await t('risk_activity').insert({ risk_id: id, actor_id: req.user!.userId, type: 'comment', body: b.body }).returning('id');
       if (b.attachmentIds.length)
         await t('risk_attachments').where({ risk_id: id, uploaded_by: req.user!.userId }).whereNull('activity_id').whereIn('id', b.attachmentIds).update({ activity_id: a.id });
+      // A comment counts as a review, whoever writes it (archived risks are left alone).
+      if (!risk.archived_at) await markReviewed(t, id, req.user!.userId);
       return a;
     });
     ok(res, { id: row.id }, 'Comment added', 201);
