@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Archive, ArchiveRestore, ArrowLeftRight, CircleCheck, Link2, Settings } from "lucide-react";
 import { toast } from "sonner";
 import { ChipGroup, SelectField } from "@/components/risk-form/fields";
-import { Avatar, SaveCancel, SectionLabel } from "@/components/risk-detail/ui";
+import { Avatar, SectionLabel } from "@/components/risk-detail/ui";
 import { RatingDial } from "@/components/risk-detail/rating-dial";
 import type { DialogKind } from "@/components/risk-detail/dialogs";
 import { useRiskFormOptions } from "@/hooks/queries/use-create-risk";
@@ -12,59 +12,58 @@ import { usePatchRisk, useRiskCommand } from "@/hooks/queries/use-risk-detail";
 import { useDepartments } from "@/hooks/queries/use-risks";
 import { fmtDate, RESPONSE_LABEL, type RiskDetail } from "@/lib/risk-detail";
 
-type Field = "rating" | "response" | "category" | "divisions" | "owner";
+type Draft = { impact: number; likelihood: number; riskResponse: string; category: string; divisionIds: string[]; ownerId: string };
 
-function Block({ title, field, can, editing, onEdit, children, last }: { title: string; field: Field; can: boolean; editing: Field | null; onEdit: (f: Field | null) => void; children: React.ReactNode; last?: boolean }) {
+function Block({ title, children, action, bare }: { title: string; children: React.ReactNode; action?: React.ReactNode; bare?: boolean }) {
   return (
-    <section className={last ? "py-4" : "border-b border-line py-4"}>
-      <div className="mb-2 flex items-center justify-between">
-        <SectionLabel>{title}</SectionLabel>
-        {can && editing !== field && (
-          <button type="button" aria-label={`Edit ${title.toLowerCase()}`} onClick={() => onEdit(field)} className="flex size-6 cursor-pointer items-center justify-center rounded text-ink-muted hover:bg-field hover:text-ink">
-            <Settings className="size-4" />
-          </button>
-        )}
-      </div>
+    <section className="py-4">
+      {!bare && <div className="mb-2 flex items-center justify-between"><SectionLabel>{title}</SectionLabel>{action}</div>}
       {children}
     </section>
   );
 }
 
 export function Sidebar({ risk, onDialog }: { risk: RiskDetail; onDialog: (k: DialogKind) => void }) {
-  const [editing, setEditing] = useState<Field | null>(null);
-  const [draft, setDraft] = useState<Record<string, unknown>>({});
+  // Fields are always editable; `edits` holds only what the user changed, so everything else follows the saved risk.
+  const [edits, setEdits] = useState<Partial<Draft>>({});
+  const [editingRating, setEditingRating] = useState(false);
   const options = useRiskFormOptions();
   const departments = useDepartments();
   const patch = usePatchRisk(risk.id);
   const review = useRiskCommand(risk.id, "review");
   const can = risk.can.edit;
 
-  const open = (f: Field | null) => {
-    setEditing(f);
-    setDraft({ impact: risk.impact, likelihood: risk.likelihood, riskResponse: risk.riskResponse, category: risk.category, divisionIds: risk.divisions.map((d) => d.id), ownerId: risk.owner?.id ?? "" });
+  const saved: Draft = { impact: risk.impact, likelihood: risk.likelihood, riskResponse: risk.riskResponse, category: risk.category, divisionIds: risk.divisions.map((x) => x.id), ownerId: risk.owner?.id ?? "" };
+  const d: Draft = { ...saved, ...edits };
+  // Every change saves at once. The draft stays on screen until the save lands, and is dropped (reverting the field) if it fails.
+  const change = (v: Partial<Draft>) => {
+    setEdits((prev) => ({ ...prev, ...v }));
+    const body = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === "ownerId" ? x || null : x]));
+    const drop = () => setEdits((prev) => { const n = { ...prev }; (Object.keys(v) as (keyof Draft)[]).forEach((k) => { if (JSON.stringify(n[k]) === JSON.stringify(v[k])) delete n[k]; }); return n; });
+    patch.mutate(body, {
+      onSuccess: () => { drop(); toast.success(v.riskResponse === "accept" && risk.status !== "closed" ? "Risk updated and closed, as its response is Accept" : "Risk updated"); },
+      onError: (e) => { drop(); toast.error(e.message); },
+    });
   };
-  const save = (body: Record<string, unknown>) =>
-    patch.mutate(body, { onSuccess: () => { setEditing(null); toast.success(body.riskResponse === "accept" && risk.status !== "closed" ? "Risk updated and closed, as its response is Accept" : "Risk updated"); }, onError: (e) => toast.error(e.message) });
-  const controls = (body: Record<string, unknown>, disabled = false) => (
-    <div className="mt-3 flex justify-end"><SaveCancel busy={patch.isPending} disabled={disabled} onSave={() => save(body)} onCancel={() => setEditing(null)} /></div>
-  );
-  const block = { can, editing, onEdit: open };
-  const d = draft as { impact: number; likelihood: number; riskResponse: string; category: string; divisionIds: string[]; ownerId: string };
 
   return (
     <aside className="flex min-w-0 flex-col" aria-label="Risk details">
-      <Block title="Risk rating" field="rating" {...block}>
-        {editing === "rating" ? (
+      <Block
+        title="Risk rating"
+        action={can && !editingRating && (
+          <button type="button" aria-label="Edit risk rating" onClick={() => setEditingRating(true)} className="flex size-6 cursor-pointer items-center justify-center rounded text-ink-muted hover:bg-field hover:text-ink">
+            <Settings className="size-4" />
+          </button>
+        )}
+      >
+        {can && editingRating ? (
           <RatingDial
             rating={risk.rating}
             edit={{
               impact: d.impact,
               likelihood: d.likelihood,
-              onChange: (v) => setDraft((prev) => ({ ...prev, ...v })),
-              busy: patch.isPending,
-              unchanged: d.impact === risk.impact && d.likelihood === risk.likelihood,
-              onSave: () => save({ impact: d.impact, likelihood: d.likelihood }),
-              onCancel: () => setEditing(null),
+              onChange: (v) => change({ impact: d.impact, likelihood: d.likelihood, ...v }),
+              onDone: () => setEditingRating(false),
             }}
           />
         ) : (
@@ -72,33 +71,30 @@ export function Sidebar({ risk, onDialog }: { risk: RiskDetail; onDialog: (k: Di
         )}
       </Block>
 
-      <Block title="Risk response" field="response" {...block}>
-        {editing === "response" ? (
+      <Block title="Risk response" bare={can}>
+        {can ? (
           <>
-            <SelectField label="Risk response" value={d.riskResponse} items={Object.entries(RESPONSE_LABEL).map(([id, name]) => ({ id, name }))} onChange={(v) => setDraft({ ...d, riskResponse: v })} placeholder="Select" emptyText="" />
-            {controls({ riskResponse: d.riskResponse }, d.riskResponse === risk.riskResponse)}
+            <SelectField label="Risk response" value={d.riskResponse} items={Object.entries(RESPONSE_LABEL).map(([id, name]) => ({ id, name }))} onChange={(v) => change({ riskResponse: v })} placeholder="Select" emptyText="" />
           </>
         ) : (
           <p className="text-[14px] font-medium">{RESPONSE_LABEL[risk.riskResponse]}</p>
         )}
       </Block>
 
-      <Block title="Category" field="category" {...block}>
-        {editing === "category" ? (
+      <Block title="Category" bare={can}>
+        {can ? (
           <>
-            <SelectField label="Category" value={d.category} items={(options.data?.categories ?? []).map((c) => ({ id: c, name: c }))} onChange={(v) => setDraft({ ...d, category: v })} placeholder="Select a category" emptyText={options.isPending ? "Loading…" : "No categories"} />
-            {controls({ category: d.category }, d.category === risk.category)}
+            <SelectField label="Category" value={d.category} items={(options.data?.categories ?? []).map((c) => ({ id: c, name: c }))} onChange={(v) => change({ category: v })} placeholder="Select a category" emptyText={options.isPending ? "Loading…" : "No categories"} />
           </>
         ) : (
           <p className="text-[14px] font-medium">{risk.category}</p>
         )}
       </Block>
 
-      <Block title="Affected divisions" field="divisions" {...block}>
-        {editing === "divisions" ? (
+      <Block title="Affected divisions">
+        {can ? (
           <>
-            <ChipGroup options={options.data?.divisions ?? []} value={d.divisionIds} onChange={(v) => setDraft({ ...d, divisionIds: v })} emptyText="No divisions available." />
-            {controls({ divisionIds: d.divisionIds })}
+            <ChipGroup options={options.data?.divisions ?? []} value={d.divisionIds} onChange={(v) => change({ divisionIds: v })} emptyText="No divisions available." />
           </>
         ) : risk.divisions.length ? (
           <ul className="flex flex-wrap gap-1.5">
@@ -109,11 +105,10 @@ export function Sidebar({ risk, onDialog }: { risk: RiskDetail; onDialog: (k: Di
         )}
       </Block>
 
-      <Block title="Risk owner" field="owner" {...block}>
-        {editing === "owner" ? (
+      <Block title="Risk owner" bare={can}>
+        {can ? (
           <>
-            <SelectField label="Risk owner" value={d.ownerId} items={options.data?.owners ?? []} onChange={(v) => setDraft({ ...d, ownerId: v })} placeholder="Unassigned" emptyText={options.isPending ? "Loading…" : "No users"} />
-            {controls({ ownerId: d.ownerId || null }, d.ownerId === (risk.owner?.id ?? ""))}
+            <SelectField label="Risk owner" value={d.ownerId} items={options.data?.owners ?? []} onChange={(v) => change({ ownerId: v })} placeholder="Unassigned" emptyText={options.isPending ? "Loading…" : "No users"} />
           </>
         ) : risk.owner ? (
           <div className="flex items-center gap-3">
@@ -128,7 +123,7 @@ export function Sidebar({ risk, onDialog }: { risk: RiskDetail; onDialog: (k: Di
         )}
       </Block>
 
-      <section className="border-b border-line py-4">
+      <section className="py-4">
         <SectionLabel>Review</SectionLabel>
         <div className="mt-2 flex items-center justify-between gap-3">
           <div className="flex flex-col gap-0.5">
@@ -149,7 +144,7 @@ export function Sidebar({ risk, onDialog }: { risk: RiskDetail; onDialog: (k: Di
         </div>
       </section>
 
-      <section className="border-b border-line py-4">
+      <section className="py-4">
         <SectionLabel>Department</SectionLabel>
         <p className="mt-2 text-[14px] font-medium">{risk.department.name}</p>
       </section>

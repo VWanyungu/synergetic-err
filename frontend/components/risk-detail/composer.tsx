@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Bold, CircleCheck, CirclePlay, Italic, Link2, List } from "lucide-react";
+import { Bold, CircleCheck, Italic, Link2, List } from "lucide-react";
 import { toast } from "sonner";
 import { Spinner } from "@/components/auth/auth-ui";
 import { Markdown } from "@/components/risk-detail/markdown";
@@ -43,8 +43,8 @@ export function Composer({ risk, onClose, onReopen }: { risk: RiskDetail; onClos
   return (
     <section className="flex flex-col gap-3 pt-6" aria-label="Add a comment">
       <h2 className="text-[17px] font-semibold leading-tight">Add a comment</h2>
-      <div className="rounded-md bg-subtle" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); upload(e.dataTransfer.files); }}>
-        <div className="flex items-center px-2">
+      <div onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); upload(e.dataTransfer.files); }}>
+        <div className="flex items-center">
           {(["write", "preview"] as const).map((t) => (
             <button key={t} type="button" onClick={() => setTab(t)} className={cn("-mb-px cursor-pointer border-b-2 px-3 py-2.5 text-[14px] font-medium capitalize", tab === t ? "border-brand text-ink" : "border-transparent text-ink-muted hover:text-ink")}>{t}</button>
           ))}
@@ -55,7 +55,7 @@ export function Composer({ risk, onClose, onReopen }: { risk: RiskDetail; onClos
             <button type="button" aria-label="Link" className={tool} onClick={() => wrap("[", "](https://)", "link text")}><Link2 className="size-4" /></button>
           </div>
         </div>
-        <div className="p-3">
+        <div className="pt-3">
           {tab === "write" ? (
             <label className="flex min-h-[120px] flex-col rounded-t-sm bg-field px-3.5 py-2 focus-within:shadow-[inset_0_-2px_0_var(--color-brand)]">
               <span className="text-[13px] leading-normal text-ink-muted">Comment</span>
@@ -75,13 +75,13 @@ export function Composer({ risk, onClose, onReopen }: { risk: RiskDetail; onClos
             </div>
           )}
         </div>
-        <div className="px-3 pb-2 empty:hidden"><FileChips files={files} setFiles={setFiles} uploading={uploading} /></div>
-        <AddFilesButton upload={upload} className="flex w-full cursor-pointer items-center gap-2 px-4 pb-3 text-left text-[13px] text-ink-muted hover:text-ink" />
+        <div className="pt-3 empty:hidden"><FileChips files={files} setFiles={setFiles} uploading={uploading} /></div>
+        <AddFilesButton upload={upload} className="flex w-full cursor-pointer items-center gap-2 pt-3 pb-3 text-left text-[13px] text-ink-muted hover:text-ink" />
       </div>
       <div className="flex justify-end gap-3">
         {risk.can.edit && (
           <button type="button" className="btn-secondary btn-auto" onClick={risk.status === "closed" ? onReopen : onClose}>
-            {risk.status === "closed" ? <CirclePlay className="size-4" /> : <CircleCheck className="size-4" />}
+            {risk.status !== "closed" && <CircleCheck className="size-4" />}
             {risk.status === "closed" ? "Open risk" : "Close risk"}
           </button>
         )}

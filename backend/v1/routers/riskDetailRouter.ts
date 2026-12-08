@@ -72,7 +72,7 @@ async function editable(req: express.Request) {
 const log = (t: Knex | Knex.Transaction, riskId: string, actorId: string, type: string, data: object = {}, body: string | null = null) =>
   t('risk_activity').insert({ risk_id: riskId, actor_id: actorId, type, data: JSON.stringify(data), body });
 
-const fullName = (u?: { first_name: string; last_name: string } | null) => (u ? `${u.first_name} ${u.last_name}`.trim() : null);
+const fullName = (u?: { first_name: string; last_name: string } | null) => (u?.first_name ? `${u.first_name} ${u.last_name}`.trim() : null);
 const nameOf = async (t: Knex | Knex.Transaction, id: string | null) => (id ? fullName(await t('users').where({ id }).first('first_name', 'last_name')) : null);
 const monthOf = (d = new Date()) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-01`;
 
