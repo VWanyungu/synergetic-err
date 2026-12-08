@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Archive, ArchiveRestore, ArrowLeftRight, CircleCheck, Link2, Settings } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowLeftRight, CircleCheck, CircleHelp, Link2, Settings } from "lucide-react";
 import { toast } from "sonner";
 import { ChipGroup, SelectField } from "@/components/risk-form/fields";
+import { HoverPopover } from "@/components/ui/hover-popover";
 import { Avatar, SectionLabel } from "@/components/risk-detail/ui";
 import { RatingDial } from "@/components/risk-detail/rating-dial";
 import type { DialogKind } from "@/components/risk-detail/dialogs";
@@ -17,7 +18,7 @@ type Draft = { impact: number; likelihood: number; riskResponse: string; categor
 function Block({ title, children, action, bare }: { title: string; children: React.ReactNode; action?: React.ReactNode; bare?: boolean }) {
   return (
     <section className="py-4">
-      {!bare && <div className="mb-2 flex items-center justify-between"><SectionLabel>{title}</SectionLabel>{action}</div>}
+      {!bare && <div className="mb-2 flex items-center justify-between"><SectionLabel sentence>{title}</SectionLabel>{action}</div>}
       {children}
     </section>
   );
@@ -124,7 +125,7 @@ export function Sidebar({ risk, onDialog }: { risk: RiskDetail; onDialog: (k: Di
       </Block>
 
       <section className="py-4">
-        <SectionLabel>Review</SectionLabel>
+        <SectionLabel sentence>Review</SectionLabel>
         <div className="mt-2 flex items-center justify-between gap-3">
           <div className="flex flex-col gap-0.5">
             <span className="text-[13px] leading-normal text-ink-muted">Last reviewed</span>
@@ -145,12 +146,17 @@ export function Sidebar({ risk, onDialog }: { risk: RiskDetail; onDialog: (k: Di
       </section>
 
       <section className="py-4">
-        <SectionLabel>Department</SectionLabel>
+        <div className="flex items-center gap-1.5">
+          <SectionLabel sentence>Department</SectionLabel>
+          <HoverPopover standalone label="About the department" panel={<p className="px-2.5 py-2 text-[13px] leading-normal text-ink-muted">The department is set when the risk is created and can&apos;t be edited. To move this risk to another department, transfer it.</p>}>
+            <CircleHelp className="size-4 text-ink-muted" aria-hidden />
+          </HoverPopover>
+        </div>
         <p className="mt-2 text-[14px] font-medium">{risk.department.name}</p>
       </section>
 
       <section className="py-4">
-        <SectionLabel>Participants</SectionLabel>
+        <SectionLabel sentence>Participants</SectionLabel>
         <ul className="mt-2 flex flex-wrap gap-2">
           {risk.participants.map((p) => <li key={p.id}><Avatar name={p.name} /></li>)}
         </ul>

@@ -80,8 +80,8 @@ export function Modal({ title, onClose, children, width = 440 }: { title: string
   );
 }
 
-export const SectionLabel = ({ children }: { children: React.ReactNode }) => (
-  <p className="text-[11px] font-medium uppercase leading-[1.3] tracking-[0.66px] text-ink-muted">{children}</p>
+export const SectionLabel = ({ children, sentence }: { children: React.ReactNode; sentence?: boolean }) => (
+  <p className={sentence ? "text-[13px] font-medium leading-normal text-ink-muted" : "text-[11px] font-medium uppercase leading-[1.3] tracking-[0.66px] text-ink-muted"}>{children}</p>
 );
 
 export const Skeleton = ({ className }: { className?: string }) => <div className={cn("animate-pulse rounded-md bg-field", className)} />;
