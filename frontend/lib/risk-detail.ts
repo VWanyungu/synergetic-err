@@ -54,6 +54,8 @@ export interface ActivityItem {
 
 export interface HistoryVersion {
   id: string;
+  /** Null for versions saved before titles were recorded. */
+  title?: string | null;
   body: string;
   createdAt: string;
   editor: string | null;

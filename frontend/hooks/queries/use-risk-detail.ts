@@ -30,7 +30,7 @@ export const useRiskCommand = (id: string, command: "review" | "close" | "reopen
 export const useAddComment = (id: string) =>
   useWrite(id, (body: { body: string; attachmentIds: string[] }) => api(`/risks/${id}/comments`, { method: "POST", body }));
 export const useEditComment = (id: string) =>
-  useWrite(id, (v: { commentId: string; body: string }) => api(`/risks/${id}/comments/${v.commentId}`, { method: "PATCH", body: { body: v.body } }));
+  useWrite(id, (v: { commentId: string; body: string; attachmentIds: string[] }) => api(`/risks/${id}/comments/${v.commentId}`, { method: "PATCH", body: { body: v.body, attachmentIds: v.attachmentIds } }));
 export const useSavePlan = (id: string) =>
   useWrite(id, (v: { planId?: string; body: Record<string, unknown> }) =>
     v.planId ? api(`/risks/${id}/actions/${v.planId}`, { method: "PATCH", body: v.body }) : api(`/risks/${id}/actions`, { method: "POST", body: v.body }),

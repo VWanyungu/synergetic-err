@@ -194,8 +194,8 @@ router.get('/:id/description-history', async (req, res) => {
       .leftJoin('users as u', 'u.id', 'v.edited_by')
       .where('v.risk_id', id)
       .orderBy('v.created_at')
-      .select('v.id', 'v.body', 'v.created_at', 'u.first_name', 'u.last_name');
-    ok(res, rows.map((r) => ({ id: r.id, body: r.body, createdAt: r.created_at, editor: fullName(r) })), 'History retrieved successfully');
+      .select('v.id', 'v.title', 'v.body', 'v.created_at', 'u.first_name', 'u.last_name');
+    ok(res, rows.map((r) => ({ id: r.id, title: r.title, body: r.body, createdAt: r.created_at, editor: fullName(r) })), 'History retrieved successfully');
   } catch (err) {
     fail(res, err);
   }
@@ -258,8 +258,15 @@ router.patch('/:id', async (req, res) => {
       }
       if (b.description !== undefined && !same('description', b.description)) {
         set.description = b.description;
-        await t('risk_description_versions').insert({ risk_id: risk.id, body: b.description, edited_by: v.id });
         await log(t, risk.id, v.id, 'description_edited');
+      }
+      // One version per save, holding both fields. A risk with no versions yet (imported) gets its current state recorded first.
+      if (set.title !== undefined || set.description !== undefined) {
+        if (!(await t('risk_description_versions').where({ risk_id: risk.id }).first('id'))) {
+          const born = await t('risks').where({ id: risk.id }).first('created_by', 'created_at');
+          await t('risk_description_versions').insert({ risk_id: risk.id, title: risk.title, body: risk.description ?? '', edited_by: born?.created_by ?? null, created_at: born?.created_at });
+        }
+        await t('risk_description_versions').insert({ risk_id: risk.id, title: (set.title as string) ?? risk.title, body: (set.description as string) ?? risk.description ?? '', edited_by: v.id });
       }
       if (b.ownerId !== undefined && b.ownerId !== risk.owner_id) {
         if (b.ownerId && !(await t('users').where({ id: b.ownerId }).first('id'))) throw new HttpError(400, 'Unknown owner');
@@ -414,7 +421,7 @@ router.post('/:id/transfer', async (req, res) => {
 router.post('/:id/comments', async (req, res) => {
   try {
     const id = check<string>(uuid, req.params.id);
-    const risk = await loadRisk(id);
+    await loadRisk(id);
     const b = check<{ body: string; attachmentIds: string[] }>(
       Joi.object({ body: Joi.string().trim().min(1).max(10000).required(), attachmentIds: Joi.array().items(Joi.string().uuid()).max(10).default([]) }),
       req.body,
@@ -423,8 +430,6 @@ router.post('/:id/comments', async (req, res) => {
       const [a] = await t('risk_activity').insert({ risk_id: id, actor_id: req.user!.userId, type: 'comment', body: b.body }).returning('id');
       if (b.attachmentIds.length)
         await t('risk_attachments').where({ risk_id: id, uploaded_by: req.user!.userId }).whereNull('activity_id').whereIn('id', b.attachmentIds).update({ activity_id: a.id });
-      // A comment counts as a review, whoever writes it (archived risks are left alone).
-      if (!risk.archived_at) await markReviewed(t, id, req.user!.userId);
       return a;
     });
     ok(res, { id: row.id }, 'Comment added', 201);
@@ -437,15 +442,26 @@ router.patch('/:id/comments/:cid', async (req, res) => {
   try {
     const id = check<string>(uuid, req.params.id);
     const cid = check<string>(uuid, req.params.cid);
-    const { body } = check<{ body: string }>(Joi.object({ body: Joi.string().trim().min(1).max(10000).required() }), req.body);
+    const { body, attachmentIds } = check<{ body: string; attachmentIds?: string[] }>(
+      Joi.object({ body: Joi.string().trim().min(1).max(10000).required(), attachmentIds: Joi.array().items(Joi.string().uuid()).max(10) }),
+      req.body,
+    );
     const c = await db('risk_activity').where({ id: cid, risk_id: id, type: 'comment' }).first();
     if (!c) throw new HttpError(404, 'Comment not found');
     if (c.actor_id !== req.user!.userId) throw new HttpError(403, 'You can only edit your own comments.');
-    if (c.body !== body)
-      await db.transaction(async (t) => {
+    await db.transaction(async (t) => {
+      if (c.body !== body) {
         await t('risk_comment_versions').insert({ activity_id: cid, body: c.body, edited_by: c.actor_id, created_at: c.edited_at ?? c.created_at });
         await t('risk_activity').where({ id: cid }).update({ body, edited_at: t.fn.now() });
-      });
+      }
+      // attachmentIds is the full set the comment should end with: drop the rest, attach the author's fresh uploads.
+      // shortcut: dropped files lose their row but stay in storage; add a storage delete if cleanup matters.
+      if (attachmentIds) {
+        await t('risk_attachments').where({ risk_id: id, activity_id: cid }).whereNotIn('id', attachmentIds).del();
+        if (attachmentIds.length)
+          await t('risk_attachments').where({ risk_id: id, uploaded_by: req.user!.userId }).whereNull('activity_id').whereIn('id', attachmentIds).update({ activity_id: cid });
+      }
+    });
     ok(res, null, 'Comment updated');
   } catch (err) {
     fail(res, err);

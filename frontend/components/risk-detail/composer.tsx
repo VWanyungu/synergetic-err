@@ -1,23 +1,20 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Bold, CircleCheck, CirclePlay, Italic, Link2, List, LoaderCircle, Paperclip, X } from "lucide-react";
+import { Bold, CircleCheck, CirclePlay, Italic, Link2, List } from "lucide-react";
 import { toast } from "sonner";
 import { Spinner } from "@/components/auth/auth-ui";
 import { Markdown } from "@/components/risk-detail/markdown";
-import { uploadAttachment, useAddComment } from "@/hooks/queries/use-risk-detail";
-import type { Attachment, RiskDetail } from "@/lib/risk-detail";
+import { AddFilesButton, FileChips, useUploads } from "@/components/risk-detail/attachments";
+import { useAddComment } from "@/hooks/queries/use-risk-detail";
+import type { RiskDetail } from "@/lib/risk-detail";
 import { cn } from "@/lib/utils";
-
-const MAX_BYTES = 10 * 1024 * 1024;
 
 export function Composer({ risk, onClose, onReopen }: { risk: RiskDetail; onClose: () => void; onReopen: () => void }) {
   const [tab, setTab] = useState<"write" | "preview">("write");
   const [text, setText] = useState("");
-  const [files, setFiles] = useState<Attachment[]>([]);
-  const [uploading, setUploading] = useState(0);
+  const { files, setFiles, uploading, upload } = useUploads(risk.id);
   const area = useRef<HTMLTextAreaElement>(null);
-  const picker = useRef<HTMLInputElement>(null);
   const add = useAddComment(risk.id);
 
   /** Wraps the selection (or inserts the markers) and puts the caret back. */
@@ -36,24 +33,9 @@ export function Composer({ risk, onClose, onReopen }: { risk: RiskDetail; onClos
     setText(text.slice(0, lineStart) + "- " + text.slice(lineStart));
   };
 
-  const upload = async (list: FileList | File[]) => {
-    for (const f of Array.from(list)) {
-      if (f.size > MAX_BYTES) { toast.error(`${f.name} is over 10 MB.`); continue; }
-      setUploading((n) => n + 1);
-      try {
-        const a = await uploadAttachment(risk.id, f);
-        setFiles((prev) => [...prev, a]);
-      } catch (e) {
-        toast.error(e instanceof Error ? e.message : "Upload failed");
-      } finally {
-        setUploading((n) => n - 1);
-      }
-    }
-  };
-
   const submit = () =>
     add.mutate({ body: text.trim(), attachmentIds: files.map((f) => f.id) }, {
-      onSuccess: () => { setText(""); setFiles([]); setTab("write"); toast.success("Comment added and risk marked as reviewed"); },
+      onSuccess: () => { setText(""); setFiles([]); setTab("write"); toast.success("Comment added"); },
       onError: (e) => toast.error(e.message),
     });
 
@@ -71,7 +53,6 @@ export function Composer({ risk, onClose, onReopen }: { risk: RiskDetail; onClos
             <button type="button" aria-label="Italic" className={tool} onClick={() => wrap("*")}><Italic className="size-4" /></button>
             <button type="button" aria-label="Bulleted list" className={tool} onClick={bullet}><List className="size-4" /></button>
             <button type="button" aria-label="Link" className={tool} onClick={() => wrap("[", "](https://)", "link text")}><Link2 className="size-4" /></button>
-            <button type="button" aria-label="Attach files" className={tool} onClick={() => picker.current?.click()}><Paperclip className="size-4" /></button>
           </div>
         </div>
         <div className="p-3">
@@ -94,22 +75,8 @@ export function Composer({ risk, onClose, onReopen }: { risk: RiskDetail; onClos
             </div>
           )}
         </div>
-        {(files.length > 0 || uploading > 0) && (
-          <ul className="flex flex-wrap gap-2 px-3 pb-2">
-            {files.map((f) => (
-              <li key={f.id} className="flex items-center gap-1.5 rounded-full border border-line bg-surface py-1 pl-3 pr-1.5 text-[13px]">
-                {f.name}
-                <button type="button" aria-label={`Remove ${f.name}`} onClick={() => setFiles(files.filter((x) => x.id !== f.id))} className="flex size-5 cursor-pointer items-center justify-center rounded-full hover:bg-field"><X className="size-3" /></button>
-              </li>
-            ))}
-            {uploading > 0 && <li className="flex items-center gap-1.5 px-2 py-1 text-[13px] text-ink-muted"><LoaderCircle className="size-3.5 animate-spin" />Uploading…</li>}
-          </ul>
-        )}
-        <button type="button" onClick={() => picker.current?.click()} className="flex w-full cursor-pointer items-center gap-2 px-4 pb-3 text-left text-[13px] text-ink-muted hover:text-ink">
-          <Paperclip className="size-3.5" aria-hidden />
-          Paste, drop, or click to add files
-        </button>
-        <input ref={picker} type="file" multiple hidden onChange={(e) => { if (e.target.files) upload(e.target.files); e.target.value = ""; }} />
+        <div className="px-3 pb-2 empty:hidden"><FileChips files={files} setFiles={setFiles} uploading={uploading} /></div>
+        <AddFilesButton upload={upload} className="flex w-full cursor-pointer items-center gap-2 px-4 pb-3 text-left text-[13px] text-ink-muted hover:text-ink" />
       </div>
       <div className="flex justify-end gap-3">
         {risk.can.edit && (

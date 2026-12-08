@@ -25,7 +25,7 @@ export function Avatar({ name, size = "md" }: { name: string; size?: "xs" | "sm"
 
 export const RoleBadge = ({ role }: { role: string | null }) =>
   role ? (
-    <span className="rounded-full border border-line bg-surface px-2.5 py-0.5 text-[11px] font-medium uppercase leading-[1.3] tracking-[0.66px] text-ink-muted">
+    <span className="rounded-full bg-field px-2 py-px text-[12px] leading-normal lowercase text-ink-muted first-letter:uppercase">
       {role}
     </span>
   ) : null;

@@ -396,7 +396,7 @@ router.post('/', denyDivisionLead, async (req, res) => {
           created_by: req.user!.userId,
         })
         .returning(['id', 'code']);
-      if (v.description) await trx('risk_description_versions').insert({ risk_id: row.id, body: v.description, edited_by: req.user!.userId });
+      if (v.description) await trx('risk_description_versions').insert({ risk_id: row.id, title: v.title, body: v.description, edited_by: req.user!.userId });
       await trx.raw(`insert into risk_rating_snapshots (risk_id, month, rating) values (?, date_trunc('month', now())::date, ?)`, [row.id, v.impact * v.likelihood]);
       if (v.divisionIds.length) await trx('risk_divisions').insert(v.divisionIds.map((d: string) => ({ risk_id: row.id, division_id: d })));
       if (v.action) {
