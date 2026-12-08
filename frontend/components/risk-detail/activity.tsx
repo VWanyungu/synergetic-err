@@ -56,7 +56,7 @@ function describe(e: ActivityItem): { icon: React.ReactNode; text: React.ReactNo
     case "closed":
       return { icon: <CircleCheck />, text: <>closed this risk{d.reason === "accept" ? <> because its response is {b("Accept")}</> : null}{on}</> };
     case "reopened":
-      return { icon: <RotateCcw />, text: <>opened this risk{on}</> };
+      return { icon: <RotateCcw />, text: <>opened this risk{d.reason === "response" ? <> because its response is no longer {b("Accept")}</> : null}{on}</> };
     case "unarchived":
       return { icon: <Archive />, text: <>unarchived this risk{on}</> };
     case "archived":

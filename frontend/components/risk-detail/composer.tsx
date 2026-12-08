@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Bold, CircleCheck, Italic, Link2, List } from "lucide-react";
+import { Bold, Italic, Link2, List } from "lucide-react";
 import { toast } from "sonner";
 import { Spinner } from "@/components/auth/auth-ui";
 import { Markdown } from "@/components/risk-detail/markdown";
@@ -10,7 +10,7 @@ import { useAddComment } from "@/hooks/queries/use-risk-detail";
 import type { RiskDetail } from "@/lib/risk-detail";
 import { cn } from "@/lib/utils";
 
-export function Composer({ risk, onClose, onReopen }: { risk: RiskDetail; onClose: () => void; onReopen: () => void }) {
+export function Composer({ risk }: { risk: RiskDetail }) {
   const [tab, setTab] = useState<"write" | "preview">("write");
   const [text, setText] = useState("");
   const { files, setFiles, uploading, upload } = useUploads(risk.id);
@@ -63,6 +63,13 @@ export function Composer({ risk, onClose, onReopen }: { risk: RiskDetail; onClos
                 ref={area}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
+                onKeyDown={(e) => {
+                  // Enter posts the comment; Shift+Enter adds a new line.
+                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    if (text.trim() && !add.isPending && uploading === 0) submit();
+                  }
+                }}
                 onPaste={(e) => e.clipboardData.files.length && (e.preventDefault(), upload(e.clipboardData.files))}
                 maxLength={10000}
                 placeholder="Use Markdown to format your comment"
@@ -79,12 +86,6 @@ export function Composer({ risk, onClose, onReopen }: { risk: RiskDetail; onClos
         <AddFilesButton upload={upload} className="flex w-full cursor-pointer items-center gap-2 pt-3 pb-3 text-left text-[13px] text-ink-muted hover:text-ink" />
       </div>
       <div className="flex justify-end gap-3">
-        {risk.can.edit && (
-          <button type="button" className="btn-secondary btn-auto" onClick={risk.status === "closed" ? onReopen : onClose}>
-            {risk.status !== "closed" && <CircleCheck className="size-4" />}
-            {risk.status === "closed" ? "Open risk" : "Close risk"}
-          </button>
-        )}
         <button type="button" className="btn-primary btn-auto" disabled={!text.trim() || add.isPending || uploading > 0} onClick={submit}>
           {add.isPending && <Spinner />}
           Comment

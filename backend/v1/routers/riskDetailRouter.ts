@@ -222,7 +222,7 @@ router.get('/:id/comments/:cid/history', async (req, res) => {
 
 const patchSchema = Joi.object({
   title: Joi.string().trim().min(1).max(255),
-  description: Joi.string().trim().min(1).max(5000),
+  description: Joi.string().trim().allow('').max(5000),
   category: Joi.string().trim().min(1).max(100),
   riskResponse: Joi.string().valid('mitigate', 'accept', 'transfer', 'avoid'),
   impact: Joi.number().integer().min(1).max(5),
@@ -250,10 +250,13 @@ router.patch('/:id', async (req, res) => {
       if (b.riskResponse !== undefined && !same('risk_response', b.riskResponse)) {
         set.risk_response = b.riskResponse;
         await log(t, risk.id, v.id, 'response_changed', { from: risk.risk_response, to: b.riskResponse });
-        // Accepting a risk means no further action: it stands down (goes inactive) with it. Reinstating is a separate, deliberate step.
+        // Active/inactive follows the response: Accept stands the risk down, any other response brings it back.
         if (b.riskResponse === 'accept' && risk.status !== 'closed') {
           set.status = 'closed';
           await log(t, risk.id, v.id, 'closed', { reason: 'accept' });
+        } else if (b.riskResponse !== 'accept' && risk.status === 'closed') {
+          set.status = 'open';
+          await log(t, risk.id, v.id, 'reopened', { reason: 'response' });
         }
       }
       if (b.description !== undefined && !same('description', b.description)) {
@@ -345,7 +348,7 @@ const lifecycle = (path: string, type: string, apply: (r: Record<string, unknown
       fail(res, err);
     }
   });
-// Closing a risk means it is accepted as it stands: inactive, with the response set to Accept. Opening it leaves the response alone.
+// Closing a risk means it is accepted as it stands: inactive, with the response set to Accept.
 router.post('/:id/close', async (req, res) => {
   try {
     const { risk, v } = await editable(req);
@@ -359,7 +362,8 @@ router.post('/:id/close', async (req, res) => {
     fail(res, err);
   }
 });
-lifecycle('reopen', 'reopened', () => ({ status: 'open' }), 'Risk opened');
+// An active risk can't be Accept, so reopening moves the response back to Mitigate.
+lifecycle('reopen', 'reopened', () => ({ status: 'open', risk_response: 'mitigate' }), 'Risk opened');
 // Archiving: an Admin or Risk Officer archives outright; a Risk Champion sends a request that Risk Officers decide (see /notifications).
 router.post('/:id/archive', async (req, res) => {
   try {
@@ -596,6 +600,10 @@ router.get('/:id/analytics', async (req, res) => {
       const months = Math.max((Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7)), 1);
       return { count: hit.length, months, from, to };
     };
+    // Edits within one month overwrite that month's snapshot, so also count the saves that changed the rating (one per transaction).
+    const saves = db('risk_activity').where({ risk_id: id, type: 'rating_changed' }).countDistinct('created_at as n');
+    if (range === 'year') saves.where('created_at', '>=', `${thisYear}-01-01`);
+    const logged = Number(((await saves.first()) as { n: string | number } | undefined)?.n ?? 0);
     const max = Math.max(...shown.map((p) => p.rating));
     const min = Math.min(...shown.map((p) => p.rating));
     ok(
@@ -607,7 +615,7 @@ router.get('/:id/analytics', async (req, res) => {
         first: shown[0] ?? null,
         highest: shown.length ? { value: max, ...span((p) => p.rating === max)! } : null,
         lowest: shown.length ? { value: min, ...span((p) => p.rating === min)! } : null,
-        changes: shown.filter((p, i) => i > 0 && p.rating !== shown[i - 1]!.rating).length,
+        changes: Math.max(logged, shown.filter((p, i) => i > 0 && p.rating !== shown[i - 1]!.rating).length),
         atHigh: span((p) => p.rating >= 15),
       },
       'Analytics retrieved successfully',

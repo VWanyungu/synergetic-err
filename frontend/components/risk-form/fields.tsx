@@ -2,7 +2,8 @@
 
 import { forwardRef, useEffect, useId, useRef, useState, type InputHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown, CircleAlert, Search } from "lucide-react";
+import { Check, ChevronDown, CircleAlert, CircleHelp, Search } from "lucide-react";
+import { HoverPopover } from "@/components/ui/hover-popover";
 import { cn } from "@/lib/utils";
 
 /** Filled box with the label above the value; a red underline and message when `error` is set. */
@@ -76,7 +77,12 @@ export function SelectField({
   emptyText,
   error,
   className,
+  disabled,
+  hint,
 }: {
+  /** Greyed out and not openable; `hint` then explains why, in a help icon that opens on hover or tap. */
+  disabled?: boolean;
+  hint?: React.ReactNode;
   label: string;
   value: string;
   items: { id: string; name: string }[];
@@ -128,8 +134,9 @@ export function SelectField({
           type="button"
           aria-haspopup="listbox"
           aria-expanded={open}
+          disabled={disabled}
           onClick={() => setOpen(!open)}
-          className={cn(BOX, "min-h-14 cursor-pointer items-center", error ? "border-red-500" : open ? "border-brand" : "border-transparent")}
+          className={cn(BOX, "min-h-14 cursor-pointer items-center", disabled && "cursor-not-allowed opacity-60", error ? "border-red-500" : open ? "border-brand" : "border-transparent")}
         >
           <span className="flex min-w-0 flex-1 flex-col">
             <span className={cn(LABEL, labelColor(error))}>{label}</span>
@@ -137,8 +144,15 @@ export function SelectField({
               {selected?.name ?? placeholder}
             </span>
           </span>
-          <ChevronDown className={cn("size-4 shrink-0 transition-transform", open && "rotate-180")} />
+          {!disabled && <ChevronDown className={cn("size-4 shrink-0 transition-transform", open && "rotate-180")} />}
         </button>
+        {disabled && hint && (
+          <span className="absolute right-3.5 top-1/2 -translate-y-1/2">
+            <HoverPopover standalone label={`About ${label.replace(" *", "").toLowerCase()}`} panel={<p className="px-2.5 py-2 text-[13px] leading-normal text-ink-muted">{hint}</p>}>
+              <CircleHelp className="size-4 text-ink-muted" aria-hidden />
+            </HoverPopover>
+          </span>
+        )}
         {open && box && createPortal(
           <div
             ref={popover}

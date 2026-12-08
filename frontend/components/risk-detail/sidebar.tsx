@@ -42,7 +42,7 @@ export function Sidebar({ risk, onDialog }: { risk: RiskDetail; onDialog: (k: Di
     const body = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === "ownerId" ? x || null : x]));
     const drop = () => setEdits((prev) => { const n = { ...prev }; (Object.keys(v) as (keyof Draft)[]).forEach((k) => { if (JSON.stringify(n[k]) === JSON.stringify(v[k])) delete n[k]; }); return n; });
     patch.mutate(body, {
-      onSuccess: () => { drop(); toast.success(v.riskResponse === "accept" && risk.status !== "closed" ? "Risk updated and closed, as its response is Accept" : "Risk updated"); },
+      onSuccess: () => { drop(); toast.success(v.riskResponse === "accept" && risk.status !== "closed" ? "Risk updated and made inactive, as its response is Accept" : v.riskResponse && v.riskResponse !== "accept" && risk.status === "closed" ? "Risk updated and made active again" : "Risk updated"); },
       onError: (e) => { drop(); toast.error(e.message); },
     });
   };
@@ -125,7 +125,12 @@ export function Sidebar({ risk, onDialog }: { risk: RiskDetail; onDialog: (k: Di
       </Block>
 
       <section className="py-4">
-        <SectionLabel sentence>Review</SectionLabel>
+        <div className="flex items-center gap-1.5">
+          <SectionLabel sentence>Review</SectionLabel>
+          <HoverPopover standalone label="About reviews" panel={<p className="px-2.5 py-2 text-[13px] leading-normal text-ink-muted">Clicking Log review marks this risk as reviewed. Adding a new comment does the same.</p>}>
+            <CircleHelp className="size-4 text-ink-muted" aria-hidden />
+          </HoverPopover>
+        </div>
         <div className="mt-2 flex items-center justify-between gap-3">
           <div className="flex flex-col gap-0.5">
             <span className="text-[13px] leading-normal text-ink-muted">Last reviewed</span>

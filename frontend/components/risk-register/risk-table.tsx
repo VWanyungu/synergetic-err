@@ -1,19 +1,19 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Archive, ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronsUpDown, ChevronUp, CircleCheck, CircleDashed } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronsUpDown, ChevronUp, CircleCheck, CircleDashed, Eye, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { statusFiltered, useMitigationActions, type RegisterFilters } from "@/hooks/queries/use-risk-register";
 import { useOutsideClick } from "@/hooks/use-outside-click";
 import { CheckMenu } from "@/components/risk-register/filter-menus";
 import { DropdownList } from "@/components/ui/dropdown";
 import { useMe } from "@/hooks/queries/use-me";
-import { useRiskCommand } from "@/hooks/queries/use-risk-detail";
+import { useRiskCommand, useRiskDetail } from "@/hooks/queries/use-risk-detail";
+import { RiskDialog } from "@/components/risk-detail/dialogs";
 import { useRegisters } from "@/hooks/queries/use-registers";
 import { useDepartments } from "@/hooks/queries/use-risks";
 import { useRiskFormOptions } from "@/hooks/queries/use-create-risk";
-import { Avatar } from "@/components/risk-detail/ui";
 import { RisksSkeleton } from "@/components/risks/risks-empty";
 import { LEVEL_TEXT, riskLevel, type MitigationAction, type RatingBand, type RegisterData, type RegisterRisk } from "@/lib/risk";
 import { BELOW, clampToViewport } from "@/components/ui/sheet";
@@ -25,6 +25,7 @@ const COL = {
   owner: "hidden w-[140px] shrink-0 md:flex",
   status: "hidden w-[100px] shrink-0 sm:flex",
   date: "hidden w-[100px] shrink-0 lg:flex",
+  actions: "hidden w-[104px] shrink-0 justify-end gap-0.5 sm:flex",
 };
 const HEAD = "text-[11px] font-medium uppercase leading-[1.3] tracking-[0.66px]";
 
@@ -45,12 +46,7 @@ const fmt = (iso: string | null) => {
 
 function Owner({ name }: { name: string | null }) {
   if (!name) return <span className="text-[14px] text-placeholder">Unassigned</span>;
-  return (
-    <>
-      <Avatar name={name} size="xs" />
-      <span className="truncate text-[14px] leading-normal">{name}</span>
-    </>
-  );
+  return <span className="truncate text-[14px] leading-normal">{name}</span>;
 }
 
 function StatusPill({ closed, archived }: { closed: boolean; archived: boolean }) {
@@ -202,6 +198,7 @@ function Header({
           />
         )}
       </div>
+      <div className={cn(HEAD, "hidden h-7 w-[104px] shrink-0 items-center justify-end text-ink-muted sm:flex")}>Actions</div>
     </div>
   );
 }
@@ -317,23 +314,39 @@ function Panel({ risk, compact }: { risk: RegisterRisk; compact?: boolean }) {
   );
 }
 
+const ICON_BTN = "flex size-8 cursor-pointer items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-field hover:text-ink";
+
+/** Archive (or unarchive) straight from the register: loads the risk for its permissions, then reuses the risk page's dialog. */
+function ArchiveDialog({ id, onClose }: { id: string; onClose: () => void }) {
+  const { data, error } = useRiskDetail(id);
+  const denied = data && !data.can.edit;
+  useEffect(() => {
+    if (error) toast.error(error.message);
+    else if (denied) toast.error("Only the risk’s department can archive it.");
+    if (error || denied) onClose();
+  }, [error, denied, onClose]);
+  if (!data || denied) return null;
+  return <RiskDialog kind={data.archived ? "unarchive" : "archive"} risk={data} onClose={onClose} onDone={onClose} />;
+}
+
 /** One expandable risk row. `compact` leaves out the status and last review columns, for narrower spaces. */
 export function Row({ risk, expanded, onToggle, compact }: { risk: RegisterRisk; expanded: boolean; onToggle: () => void; compact?: boolean }) {
+  const [archiving, setArchiving] = useState(false);
   return (
     <>
       <div
         role="button"
         tabIndex={0}
         aria-expanded={expanded}
-        onClick={onToggle}
-        onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onToggle())}
+        onClick={(e) => { if (!(e.target as HTMLElement).closest("a, button")) onToggle(); }}
+        onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onToggle(); } }}
         className={cn("flex cursor-pointer items-center gap-3 py-4 hover:bg-field/30", !expanded && "border-b border-line")}
       >
         <span className="flex w-6 shrink-0 items-center">
           {expanded ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <Link href={`/risks/${risk.id}`} className="text-[14px] font-medium leading-[1.4] hover:text-brand hover:underline">{risk.title}</Link>
+          <Link href={`/risks/${risk.id}`} title={risk.title} className="max-w-[420px] cursor-pointer self-start truncate text-[14px] font-medium leading-[1.4] hover:text-brand hover:underline">{risk.title}</Link>
           <span className="text-[13px] leading-normal text-ink-muted">{risk.category}</span>
           <span className="truncate text-[13px] leading-normal text-ink-muted sm:hidden">{risk.department} · {risk.owner ?? "Unassigned"}</span>
         </span>
@@ -350,9 +363,17 @@ export function Row({ risk, expanded, onToggle, compact }: { risk: RegisterRisk;
               <StatusPill closed={risk.status === "closed"} archived={!!risk.archivedAt} />
             </span>
             <span className={cn("items-center text-[14px] leading-normal text-ink-muted", COL.date)}>{fmt(risk.lastReviewedAt)}</span>
+            <span className={cn("items-center", COL.actions)}>
+              <Link href={`/risks/${risk.id}`} aria-label={`View ${risk.code}`} title="View risk" className={ICON_BTN}><Eye className="size-4" /></Link>
+              {!risk.archivedAt && <Link href={`/risks/${risk.id}/edit`} aria-label={`Edit ${risk.code}`} title="Edit risk" className={ICON_BTN}><Pencil className="size-4" /></Link>}
+              <button type="button" aria-label={`${risk.archivedAt ? "Unarchive" : "Archive"} ${risk.code}`} title={risk.archivedAt ? "Unarchive risk" : "Archive risk"} onClick={() => setArchiving(true)} className={ICON_BTN}>
+                {risk.archivedAt ? <ArchiveRestore className="size-4" /> : <Archive className="size-4" />}
+              </button>
+            </span>
           </>
         )}
       </div>
+      {archiving && <ArchiveDialog id={risk.id} onClose={() => setArchiving(false)} />}
       {expanded && <Panel risk={risk} compact={compact} />}
     </>
   );
