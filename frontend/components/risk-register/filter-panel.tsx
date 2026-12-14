@@ -53,37 +53,38 @@ export function FilterButton({ open, count, onClick }: { open: boolean; count: n
   );
 }
 
-/** A label over its controls. Each group fades up a beat after the one before it. */
-function Group({ label, children, delay = 0 }: { label: string; children: React.ReactNode; delay?: number }) {
+/** One card of the panel, built like the register cards: flat surface, 24px radius, no shadow. A `title` labels its pills. */
+function Section({ label, title, children, delay = 0, className }: { label: string; title?: string; children: React.ReactNode; delay?: number; className?: string }) {
   return (
-    <div className="animate-fade-up flex flex-col gap-2.5" style={{ "--delay": `${delay}ms` } as React.CSSProperties}>
-      <span className="text-[13px] font-medium text-ink-muted">{label}</span>
+    <section role="group" aria-label={label} className={cn("animate-fade-up flex flex-col gap-3 rounded-[24px] bg-surface p-5 sm:p-6", className)} style={{ "--delay": `${delay}ms` } as React.CSSProperties}>
+      {title && <span className="text-[13px] font-medium text-ink-muted">{title}</span>}
       <div className="flex flex-wrap items-center gap-2">{children}</div>
-    </div>
+    </section>
   );
 }
 
-/** One line of the scope card: the label on the left, its dropdown on the right. */
-function Line({ label, children }: { label: string; children: React.ReactNode }) {
+/** A dropdown with its label above it. */
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-4 [&_button[aria-haspopup]]:border-transparent [&_button[aria-haspopup]]:bg-field [&_button[aria-haspopup]]:shadow-none">
-      <span className="text-[14px] text-ink-muted">{label}</span>
+    <div className="flex min-w-0 flex-col gap-2 [&_button[aria-haspopup]]:border-transparent [&_button[aria-haspopup]]:bg-field [&_button[aria-haspopup]]:shadow-none">
+      <span className="text-[13px] font-medium text-ink-muted">{label}</span>
       {children}
     </div>
   );
 }
 
 /** A multi-select pill: tapping flips it on or off straight away. */
-function Toggle({ on, onClick, dot, children }: { on: boolean; onClick: () => void; dot?: string; children: React.ReactNode }) {
+function Toggle({ on, onClick, dot, hint, children }: { on: boolean; onClick: () => void; dot?: string; /** What the option means, shown on hover. */ hint?: string; children: React.ReactNode }) {
   return (
     <button
       type="button"
       aria-pressed={on}
+      title={hint}
       onClick={onClick}
       className={cn(
         "flex cursor-pointer items-center gap-2 rounded-full py-1.5 pl-3 pr-3.5 text-[13px] font-medium transition-[background-color,color,transform] duration-500 active:scale-[0.97]",
         EASE,
-        on ? "bg-brand text-white" : "bg-surface shadow-[0_1px_2px_rgba(17,17,17,0.06)] hover:bg-field",
+        on ? "bg-brand text-white" : "bg-field hover:bg-line",
       )}
     >
       {on ? <Check className="size-3.5" strokeWidth={2.5} aria-hidden /> : dot && <span className={cn("size-2 rounded-full", dot)} aria-hidden />}
@@ -94,11 +95,17 @@ function Toggle({ on, onClick, dot, children }: { on: boolean; onClick: () => vo
 
 const flip = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
-const RATINGS: { id: RatingBand; label: string; dot: string }[] = [
-  { id: "high", label: "High", dot: "bg-red-500" },
-  { id: "medium", label: "Medium", dot: "bg-amber-500" },
-  { id: "low", label: "Low", dot: "bg-green-400" },
+const RATINGS: { id: RatingBand; label: string; dot: string; hint: string }[] = [
+  { id: "high", label: "High", dot: "bg-red-500", hint: "Rating 15 to 25: needs urgent attention." },
+  { id: "medium", label: "Medium", dot: "bg-amber-500", hint: "Rating 9 to 14: monitor and mitigate." },
+  { id: "low", label: "Low", dot: "bg-green-400", hint: "Rating 1 to 8: acceptable with routine monitoring." },
 ];
+
+const STATUS_HINT = {
+  active: "Open or in progress: risks still being managed.",
+  inactive: "Closed risks that are no longer being managed.",
+  archived: "Risks taken off the live register. Shown on their own.",
+};
 
 /**
  * Every register filter in one panel, opened from the Filters button. It is a double bezel: a soft tray holding a
@@ -121,8 +128,8 @@ export function FilterPanel({
   onChange: (patch: Partial<RegisterFilters>) => void;
   categories: string[];
   owners: DropdownItem[];
-  /** Only offered on a division register, where the owning department is an ordinary filter. */
-  departments?: DropdownItem[];
+  /** Picking one filters a division register, or opens that department's register. */
+  departments: DropdownItem[];
   mitigation: string;
   onMitigation: (id: string) => void;
   onClear: () => void;
@@ -132,66 +139,63 @@ export function FilterPanel({
 }) {
   return (
     <div id="register-filters" role="region" aria-label="Register filters" className="animate-fade-up relative z-40 -mt-5 rounded-3xl rounded-tr-none bg-lime-bg sm:-mt-4 sm:rounded-[28px] sm:rounded-tr-none">
-      <div className="grid grid-cols-1 gap-8 p-5 sm:p-7 lg:grid-cols-[1fr_minmax(0,22rem)] lg:gap-12">
-        {/* What state a risk is in: quick pills, applied as they are tapped. */}
-        <div className="flex flex-col gap-7">
-          <Group label="Status">
+      <div className="flex flex-col gap-1 p-1">
+        {/* Where a risk stands: quick pills, applied as they are tapped. */}
+        <div className="grid grid-cols-1 gap-1 md:grid-cols-3">
+          <Section label="Status" title="Status">
             {(["active", "inactive", "archived"] as const).map((s) => (
-              <Toggle key={s} on={filters.status.includes(s)} onClick={() => onChange({ status: flip(filters.status, s) })}>
+              <Toggle key={s} hint={STATUS_HINT[s]} on={filters.status.includes(s)} onClick={() => onChange({ status: flip(filters.status, s) })}>
                 {s[0]!.toUpperCase() + s.slice(1)}
               </Toggle>
             ))}
-          </Group>
-          <Group label="Rating" delay={60}>
+          </Section>
+          <Section label="Rating" title="Rating" delay={60}>
             {RATINGS.map((r) => (
-              <Toggle key={r.id} dot={r.dot} on={filters.rating.includes(r.id)} onClick={() => onChange({ rating: flip(filters.rating, r.id) })}>
+              <Toggle key={r.id} dot={r.dot} hint={r.hint} on={filters.rating.includes(r.id)} onClick={() => onChange({ rating: flip(filters.rating, r.id) })}>
                 {r.label}
               </Toggle>
             ))}
-          </Group>
-          <Group label={`Review in ${monthLabel(filters.month || currentMonth())}`} delay={120}>
-            <Toggle on={filters.reviewState.includes("reviewed")} onClick={() => onChange({ reviewState: flip(filters.reviewState, "reviewed") })}>
+          </Section>
+          <Section label="Last review" title="Review" delay={120}>
+            <Toggle hint="Reviewed during the selected period (this month unless a snapshot is picked)." on={filters.reviewState.includes("reviewed")} onClick={() => onChange({ reviewState: flip(filters.reviewState, "reviewed") })}>
               Reviewed
             </Toggle>
-            <Toggle on={filters.reviewState.includes("not_reviewed")} onClick={() => onChange({ reviewState: flip(filters.reviewState, "not_reviewed") })}>
+            <Toggle hint="Not reviewed at all during the selected period." on={filters.reviewState.includes("not_reviewed")} onClick={() => onChange({ reviewState: flip(filters.reviewState, "not_reviewed") })}>
               Not reviewed
             </Toggle>
-          </Group>
+          </Section>
         </div>
 
-        {/* Who and when: one card, one line per dropdown. */}
-        <div className="animate-fade-up flex flex-col justify-center gap-4 rounded-3xl bg-surface p-5 shadow-[0_12px_32px_-16px_rgba(17,17,17,0.12)]" style={{ "--delay": "80ms" } as React.CSSProperties}>
-          <Line label="Category">
-            <Dropdown align="right" selectedId={filters.category} items={[{ id: "", name: "All categories" }, ...categories.map((c) => ({ id: c, name: c }))]} onSelect={(category) => onChange({ category })} />
-          </Line>
-          <Line label="Mitigation">
-            <Dropdown align="right" selectedId={mitigation} items={MITIGATION} onSelect={onMitigation} />
-          </Line>
-          <Line label="Owner">
-            <Dropdown align="right" selectedId={filters.ownerId} items={[{ id: "", name: "All owners" }, ...owners]} onSelect={(ownerId) => onChange({ ownerId })} />
-          </Line>
-          {departments && (
-            <Line label="Department">
-              <Dropdown align="right" selectedId={filters.departmentId} items={[{ id: "", name: "All departments" }, ...departments]} onSelect={(departmentId) => onChange({ departmentId })} />
-            </Line>
-          )}
-          <Line label="Period">
-            <DateFilter label="Snapshot" empty={monthLabel(currentMonth())} month={filters.month} onApply={(month) => onChange({ month })} />
-          </Line>
-          <Line label="Order by">
-            <Dropdown align="right" selectedId={filters.sort} items={ORDERS} onSelect={(sort) => onChange({ sort })} />
-          </Line>
-        </div>
+        {/* Who, what and when: labelled dropdowns in a grid. */}
+        <Section label="Narrow by" delay={180} >
+          <div className="grid w-full grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-x-0 lg:[&>*]:border-line lg:[&>*]:px-6 lg:[&>*:nth-child(3n)]:border-l lg:[&>*:nth-child(3n)]:pr-0 lg:[&>*:nth-child(3n+1)]:pl-0 lg:[&>*:nth-child(3n+2)]:border-l">
+            <Field label="Department">
+              <Dropdown fullWidth selectedId={filters.departmentId} items={[{ id: "", name: "All departments" }, ...departments]} onSelect={(departmentId) => onChange({ departmentId })} />
+            </Field>
+            <Field label="Owner">
+              <Dropdown fullWidth selectedId={filters.ownerId} items={[{ id: "", name: "All owners" }, ...owners]} onSelect={(ownerId) => onChange({ ownerId })} />
+            </Field>
+            <Field label="Category">
+              <Dropdown fullWidth selectedId={filters.category} items={[{ id: "", name: "All categories" }, ...categories.map((c) => ({ id: c, name: c }))]} onSelect={(category) => onChange({ category })} />
+            </Field>
+            <Field label="Mitigation">
+              <Dropdown fullWidth selectedId={mitigation} items={MITIGATION} onSelect={onMitigation} />
+            </Field>
+            <Field label="Period">
+              <DateFilter fullWidth label="Snapshot" empty={monthLabel(currentMonth())} month={filters.month} onApply={(month) => onChange({ month })} />
+            </Field>
+            <Field label="Order by">
+              <Dropdown fullWidth selectedId={filters.sort} items={ORDERS} onSelect={(sort) => onChange({ sort })} />
+            </Field>
+          </div>
+        </Section>
 
-        <div className="flex items-center justify-between gap-4 lg:col-span-2">
+        <div className="flex items-center justify-between gap-4 px-5 py-3 sm:px-6">
           <button type="button" disabled={!canClear} onClick={onClear} className="cursor-pointer text-[14px] font-medium text-brand hover:underline disabled:cursor-default disabled:text-disabled disabled:no-underline">
             {count > 0 ? `Clear ${count} ${count === 1 ? "filter" : "filters"}` : "No filters applied"}
           </button>
-          <button type="button" onClick={onClose} className="btn-primary btn-auto group !pr-1.5">
+          <button type="button" onClick={onClose} className="btn-secondary btn-auto group !bg-transparent !bg-none !shadow-none hover:!bg-surface/60">
             Done
-            <span className="flex size-7 items-center justify-center rounded-full bg-white/15 transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:translate-x-0.5 group-hover:scale-105">
-              <Check className="size-4" strokeWidth={2.25} aria-hidden />
-            </span>
           </button>
         </div>
       </div>

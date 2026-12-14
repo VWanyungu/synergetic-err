@@ -136,7 +136,7 @@ export function RegisterPage({ mode, id }: { mode: "department" | "division"; id
           onChange={change}
           categories={data?.facets.categories ?? []}
           owners={owners.data?.owners ?? []}
-          departments={division ? (departments.data ?? []).map((d) => ({ id: d.id, name: d.name })) : undefined}
+          departments={(departments.data ?? []).map((d) => ({ id: d.id, name: d.name }))}
           mitigation={mitigation}
           onMitigation={pickMitigation}
           onClear={clearAll}

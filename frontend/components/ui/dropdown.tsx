@@ -51,7 +51,10 @@ export function Dropdown({
   selectedId,
   onSelect,
   align = "left",
+  fullWidth,
 }: {
+  /** Stretch the trigger to its container instead of hugging its text. */
+  fullWidth?: boolean;
   label?: string;
   items: DropdownItem[];
   selectedId: string;
@@ -68,7 +71,7 @@ export function Dropdown({
   return (
     <div
       ref={ref}
-      className="relative w-max max-w-full"
+      className={cn("relative max-w-full", fullWidth ? "w-full" : "w-max")}
       onKeyDown={(e) => e.key === "Escape" && close()}
     >
       <button
@@ -76,10 +79,10 @@ export function Dropdown({
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => (open ? close() : setOpen(true))}
-        className="flex w-max max-w-full cursor-pointer items-center gap-2 rounded-full border border-line-input bg-surface py-1.5 pl-3 pr-2 text-[13px] sm:gap-3 sm:pl-4 sm:pr-3"
+        className={cn("flex max-w-full cursor-pointer items-center gap-2 rounded-full border border-line-input bg-surface py-1.5 pl-3 pr-2 text-[13px] sm:gap-3 sm:pl-4 sm:pr-3", fullWidth ? "w-full" : "w-max")}
       >
         {label && <span className="shrink-0 border-r border-line-input pr-2 text-ink-muted sm:pr-3">{label.replace(/:$/, "")}</span>}
-        <span className="truncate whitespace-nowrap font-medium leading-[1.4]">{selected?.name ?? ""}</span>
+        <span className={cn("truncate whitespace-nowrap font-medium leading-[1.4]", fullWidth && "flex-1 text-left")}>{selected?.name ?? ""}</span>
         <ChevronDown className={cn("size-4 shrink-0 transition-transform", open && "rotate-180")} />
       </button>
 

@@ -74,10 +74,13 @@ function Header({
   filters,
   facets,
   onChange,
+  menus,
 }: {
   filters: RegisterFilters;
   facets: RegisterData["facets"] | undefined;
   onChange: (patch: Partial<RegisterFilters>) => void;
+  /** Column filter and sort menus. Off where a filter panel already holds them all: headers are then plain labels. */
+  menus: boolean;
 }) {
   const [open, setOpen] = useState<MenuKey | null>(null);
   const ref = useRef<HTMLDivElement>(null);
@@ -107,6 +110,22 @@ function Header({
   // Rating cycles: ascending, descending, then back to the default order.
   const ratingSort = filters.sort === "rating_asc" ? "asc" : filters.sort === "rating_desc" ? "desc" : null;
   const nextRating = ratingSort === null ? "rating_asc" : ratingSort === "asc" ? "rating_desc" : "latest";
+
+  if (!menus) {
+    const label = (text: string, w: string) => <div className={cn(HEAD, "flex h-7 items-center text-ink-muted", w)}>{text}</div>;
+    return (
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-line pb-3 sm:flex-nowrap sm:gap-3">
+        <span className="hidden w-6 shrink-0 sm:block" />
+        <div className={cn(HEAD, "hidden h-7 flex-1 items-center text-ink-muted sm:flex")}>Risk</div>
+        {label("Department", "max-lg:hidden lg:w-[130px] lg:shrink-0")}
+        {label("Rating", COL.rating)}
+        {label("Owner", "max-md:hidden md:w-[140px] md:shrink-0")}
+        {label("Status", "max-sm:hidden sm:w-[100px] sm:shrink-0")}
+        {label("Last review", "max-lg:hidden lg:w-[100px] lg:shrink-0")}
+        <div className={cn(HEAD, "hidden h-7 w-[104px] shrink-0 items-center justify-end text-ink-muted sm:flex")}>Actions</div>
+      </div>
+    );
+  }
 
   return (
     <div ref={ref} className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-line pb-3 sm:flex-nowrap sm:gap-3">
@@ -346,7 +365,7 @@ export function Row({ risk, expanded, onToggle, compact }: { risk: RegisterRisk;
           {expanded ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <Link href={`/risks/${risk.id}`} title={risk.title} className="max-w-[420px] cursor-pointer self-start truncate text-[14px] font-medium leading-[1.4] hover:text-brand hover:underline">{risk.title}</Link>
+          <Link href={`/risks/${risk.id}`} title={risk.title} className="max-w-[min(100%,420px)] cursor-pointer self-start truncate text-[14px] font-medium leading-[1.4] hover:text-brand hover:underline">{risk.title}</Link>
           <span className="text-[13px] leading-normal text-ink-muted">{risk.category}</span>
           <span className="truncate text-[13px] leading-normal text-ink-muted sm:hidden">{risk.department} · {risk.owner ?? "Unassigned"}</span>
         </span>
@@ -385,18 +404,21 @@ export function RiskTable({
   filters,
   onChange,
   empty,
+  columnFilters = false,
 }: {
   data: RegisterData | undefined;
   loading: boolean;
   filters: RegisterFilters;
   onChange: (patch: Partial<RegisterFilters>) => void;
   empty: React.ReactNode;
+  /** Keep the per-column filter menus (the dashboard table has no filter panel). */
+  columnFilters?: boolean;
 }) {
   const [expanded, setExpanded] = useState<string | null>(null);
 
   return (
     <div>
-      <Header filters={filters} facets={data?.facets} onChange={onChange} />
+      <Header filters={filters} facets={data?.facets} onChange={onChange} menus={columnFilters} />
       {loading ? (
         <RisksSkeleton />
       ) : data && data.items.length === 0 ? (
