@@ -36,7 +36,7 @@ export function RegisterPage({ mode, id }: { mode: "department" | "division"; id
   const params = useSearchParams();
   const pathname = usePathname();
   // Coming back from a risk's page (restore=1) reopens the register with the filters it had.
-  const [state, setState] = useState<RegisterFilters>(() => carried ?? (params.has("restore") ? readSavedRegister(pathname) : null) ?? { ...DEFAULT_FILTERS, categories: params.get("category") ? [params.get("category")!] : [], status: params.get("status") === "all" ? [] : DEFAULT_FILTERS.status, reviewState: params.get("review") === "reviewed" ? ["reviewed"] : [], responses: params.get("quick") === "noMitigation" ? ["noPlan"] : params.get("response") ? [params.get("response")!] : [] });
+  const [state, setState] = useState<RegisterFilters>(() => carried ?? (params.has("restore") ? readSavedRegister(pathname) : null) ?? { ...DEFAULT_FILTERS, categories: params.get("category") ? [params.get("category")!] : [], status: params.get("status") === "all" ? [] : DEFAULT_FILTERS.status, reviewState: params.get("review") === "not_reviewed" ? ["not_reviewed"] : [], responses: params.get("quick") === "noMitigation" ? ["noPlan"] : params.get("response") ? [params.get("response")!] : [] });
   useEffect(() => {
     carried = null;
   }, []);
