@@ -111,7 +111,7 @@ export async function topFor(userId: string, v: TableQuery) {
   const own = await scopedDepartment(userId);
   const { month, end } = period(v.month);
   const rating = ratingSql(month);
-  const filters = { departmentIds: pickDepartments(own, v.departmentId), month, quick: v.archived ? ['archived'] : [], status: v.status, rating: v.rating, ownerId: v.ownerId, reviewMonth: v.reviewMonth, reviewState: v.reviewState };
+  const filters = { departmentIds: pickDepartments(own, v.departmentId), month, quick: v.archived ? ['archived'] : [], status: v.status, rating: v.rating, owners: v.ownerId ? [v.ownerId] : undefined, reviewMonth: v.reviewMonth, reviewState: v.reviewState };
   const top = await applyFilters(base(), filters, userId).orderBy(orderFor(v.sort, rating)).limit(5).select(registerColumns(rating));
 
   // Plans are not snapshotted (only ratings are), so a past month is rebuilt: plans that existed by month end, with the status

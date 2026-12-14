@@ -12,15 +12,18 @@ export interface RegisterFilters {
   quick: QuickFilter[];
   /** Active / inactive: both or neither means no filter. Archived shows archived risks (the "deleted" ones) instead. */
   status: ("active" | "inactive" | "archived")[];
-  category: string;
+  /** Several allowed at once: a risk matches if it is any of them. Empty means no filter. */
+  categories: string[];
   rating: RatingBand[];
   /** YYYY-MM: show the register as the monthly snapshot recorded it. Empty means today. */
   month: string;
   /** Last review column filter: reviewed (ever) and/or never reviewed. */
   reviewState: ("reviewed" | "not_reviewed")[];
-  ownerId: string;
-  /** Risk response (the Mitigation filter): accept, mitigate, transfer or avoid. */
-  response: string;
+  ownerIds: string[];
+  /** Risk responses (the Mitigation filter): accept, mitigate, transfer, avoid, or "noPlan" for risks with no mitigation plan. */
+  responses: string[];
+  /** The department filter of a division register (a department register's department is its route). */
+  departmentIds: string[];
   sort: string;
   page: number;
   perPage: number;
@@ -32,12 +35,13 @@ export const DEFAULT_FILTERS: RegisterFilters = {
   q: "",
   quick: [],
   status: [],
-  category: "",
+  categories: [],
   rating: [],
   month: "",
   reviewState: [],
-  ownerId: "",
-  response: "",
+  ownerIds: [],
+  responses: [],
+  departmentIds: [],
   sort: "latest",
   page: 1,
   perPage: PER_PAGE,
@@ -52,7 +56,7 @@ export function toQuery(f: RegisterFilters) {
   if (f.q) p.set("q", f.q);
   const quick = f.status.includes("archived") ? [...f.quick, "archived"] : f.quick;
   if (quick.length) p.set("quick", quick.join(","));
-  if (f.category) p.set("category", f.category);
+  if (f.categories.length) p.set("categories", f.categories.join(","));
   if (f.rating.length) p.set("rating", f.rating.join(","));
   if (f.month) p.set("month", f.month);
   // Reviewed / not reviewed is always about a period: the one picked, or this month.
@@ -60,8 +64,9 @@ export function toQuery(f: RegisterFilters) {
     p.set("reviewState", f.reviewState.join(","));
     p.set("reviewMonth", f.month || new Date().toISOString().slice(0, 7));
   }
-  if (f.ownerId) p.set("ownerId", f.ownerId);
-  if (f.response) p.set("response", f.response);
+  if (f.ownerIds.length) p.set("owners", f.ownerIds.join(","));
+  if (f.responses.length) p.set("responses", f.responses.join(","));
+  if (f.departmentIds.length) p.set("departments", f.departmentIds.join(","));
   return p.toString();
 }
 

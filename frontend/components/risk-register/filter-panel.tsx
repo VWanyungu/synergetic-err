@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, SlidersHorizontal } from "lucide-react";
-import { Dropdown, type DropdownItem } from "@/components/ui/dropdown";
+import { Dropdown, MultiDropdown, type DropdownItem } from "@/components/ui/dropdown";
 import { currentMonth, DateFilter, monthLabel } from "@/components/risk-register/filter-menus";
 import type { RegisterFilters } from "@/hooks/queries/use-risk-register";
 import type { RatingBand } from "@/lib/risk";
@@ -9,7 +9,6 @@ import { cn } from "@/lib/utils";
 
 // Mitigation is the risk's chosen response.
 export const MITIGATION = [
-  { id: "", name: "Any" },
   { id: "accept", name: "Accept" },
   { id: "mitigate", name: "Mitigate" },
   { id: "transfer", name: "Transfer" },
@@ -119,6 +118,7 @@ export function FilterPanel({
   departments,
   mitigation,
   onMitigation,
+  multiDepartment,
   onClear,
   onClose,
   canClear,
@@ -130,8 +130,10 @@ export function FilterPanel({
   owners: DropdownItem[];
   /** Picking one filters a division register, or opens that department's register. */
   departments: DropdownItem[];
-  mitigation: string;
-  onMitigation: (id: string) => void;
+  mitigation: string[];
+  onMitigation: (ids: string[]) => void;
+  /** Pick several departments at once. Off on one department's register, where the picker opens another register. */
+  multiDepartment: boolean;
   onClear: () => void;
   onClose: () => void;
   canClear: boolean;
@@ -170,16 +172,20 @@ export function FilterPanel({
         <Section label="Narrow by" delay={180} >
           <div className="grid w-full grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-x-0 lg:[&>*]:border-line lg:[&>*]:px-6 lg:[&>*:nth-child(3n)]:border-l lg:[&>*:nth-child(3n)]:pr-0 lg:[&>*:nth-child(3n+1)]:pl-0 lg:[&>*:nth-child(3n+2)]:border-l">
             <Field label="Department">
-              <Dropdown fullWidth selectedId={filters.departmentId} items={[{ id: "", name: "All departments" }, ...departments]} onSelect={(departmentId) => onChange({ departmentId })} />
+              {multiDepartment ? (
+                <MultiDropdown fullWidth allLabel="All departments" selectedIds={filters.departmentIds} items={departments} onChange={(departmentIds) => onChange({ departmentIds })} />
+              ) : (
+                <Dropdown fullWidth selectedId={filters.departmentId} items={[{ id: "", name: "All departments" }, ...departments]} onSelect={(departmentId) => onChange({ departmentId })} />
+              )}
             </Field>
             <Field label="Owner">
-              <Dropdown fullWidth selectedId={filters.ownerId} items={[{ id: "", name: "All owners" }, ...owners]} onSelect={(ownerId) => onChange({ ownerId })} />
+              <MultiDropdown fullWidth allLabel="All owners" selectedIds={filters.ownerIds} items={owners} onChange={(ownerIds) => onChange({ ownerIds })} />
             </Field>
             <Field label="Category">
-              <Dropdown fullWidth selectedId={filters.category} items={[{ id: "", name: "All categories" }, ...categories.map((c) => ({ id: c, name: c }))]} onSelect={(category) => onChange({ category })} />
+              <MultiDropdown fullWidth allLabel="All categories" selectedIds={filters.categories} items={categories.map((c) => ({ id: c, name: c }))} onChange={(categories) => onChange({ categories })} />
             </Field>
             <Field label="Mitigation">
-              <Dropdown fullWidth selectedId={mitigation} items={MITIGATION} onSelect={onMitigation} />
+              <MultiDropdown fullWidth allLabel="Any" selectedIds={mitigation} items={MITIGATION} onChange={onMitigation} />
             </Field>
             <Field label="Period">
               <DateFilter fullWidth label="Snapshot" empty={monthLabel(currentMonth())} month={filters.month} onApply={(month) => onChange({ month })} />

@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { useMe } from "@/hooks/queries/use-me";
 import { isDivisionLead } from "@/lib/roles";
-import type { RegisterFilters } from "@/hooks/queries/use-risk-register";
+import { DEFAULT_FILTERS, type RegisterFilters } from "@/hooks/queries/use-risk-register";
 
 const KEY = "register:last";
 /** The query a link adds to ask the register page to reopen with the filters it last had. */
@@ -15,7 +15,8 @@ export const saveRegister = (path: string, filters: RegisterFilters) => sessionS
 export function readSavedRegister(path: string): RegisterFilters | null {
   try {
     const s: Saved | null = JSON.parse(sessionStorage.getItem(KEY) ?? "null");
-    return s?.path === path ? s.filters : null;
+    // Defaults first: a register saved before a filter existed lacks its field.
+    return s?.path === path ? { ...DEFAULT_FILTERS, ...s.filters } : null;
   } catch {
     return null;
   }
