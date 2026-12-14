@@ -5,9 +5,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ActiveFilters, PageHeader, SearchBar, type Chip } from "@/components/risk-register/controls";
 import { FilterButton, FilterPanel, MITIGATION, ORDERS } from "@/components/risk-register/filter-panel";
 import { currentMonth, monthLabel } from "@/components/risk-register/filter-menus";
+import { BulkUpdateDialog } from "@/components/risk-register/bulk-update-dialog";
 import { RiskTable } from "@/components/risk-register/risk-table";
 import { RisksEmpty } from "@/components/risks/risks-empty";
-import { DEFAULT_FILTERS, PER_PAGE, statusFiltered, useRiskRegister, type RegisterFilters } from "@/hooks/queries/use-risk-register";
+import { DEFAULT_FILTERS, PER_PAGE, statusFiltered, toQuery, useRiskRegister, type RegisterFilters } from "@/hooks/queries/use-risk-register";
 import { useDivisions, useRegisters } from "@/hooks/queries/use-registers";
 import { useRiskFormOptions } from "@/hooks/queries/use-create-risk";
 import { usePeriod } from "@/contexts/period-context";
@@ -26,6 +27,7 @@ let carried: RegisterFilters | null = null;
 export function RegisterPage({ mode, id }: { mode: "department" | "division"; id: string }) {
   const router = useRouter();
   const [panelOpen, setPanelOpen] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
   const division = mode === "division";
   const { month, setMonth } = usePeriod();
   // The dashboard links here with filters already chosen (category, review, response) and every status shown.
@@ -117,6 +119,7 @@ export function RegisterPage({ mode, id }: { mode: "department" | "division"; id
       <PageHeader
         kind={mode}
         canCreate={!leadOnly}
+        onBulk={leadOnly ? undefined : () => setBulkOpen(true)}
         name={division ? nameOf(id, true) : routeDepartment ? nameOf(routeDepartment, false) : "All departments"}
         switcher={
           division
@@ -146,6 +149,7 @@ export function RegisterPage({ mode, id }: { mode: "department" | "division"; id
         />
       )}
       <ActiveFilters chips={chips} onClearAll={clearAll} />
+      {bulkOpen && <BulkUpdateDialog query={toQuery(filters)} onClose={() => setBulkOpen(false)} />}
 
       {register.isError ? (
         <p className="text-[14px] text-danger-fg">{register.error.message}</p>
