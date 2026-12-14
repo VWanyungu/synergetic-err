@@ -8,7 +8,8 @@ import { currentMonth, monthLabel } from "@/components/risk-register/filter-menu
 import { BulkUpdateDialog } from "@/components/risk-register/bulk-update-dialog";
 import { RiskTable } from "@/components/risk-register/risk-table";
 import { RisksEmpty } from "@/components/risks/risks-empty";
-import { DEFAULT_FILTERS, PER_PAGE, statusFiltered, toQuery, useRiskRegister, type RegisterFilters } from "@/hooks/queries/use-risk-register";
+import { RegisterFooter } from "@/components/risk-register/register-footer";
+import { DEFAULT_FILTERS, statusFiltered, toQuery, useRiskRegister, type RegisterFilters } from "@/hooks/queries/use-risk-register";
 import { useDivisions, useRegisters } from "@/hooks/queries/use-registers";
 import { useRiskFormOptions } from "@/hooks/queries/use-create-risk";
 import { usePeriod } from "@/contexts/period-context";
@@ -112,7 +113,6 @@ export function RegisterPage({ mode, id }: { mode: "department" | "division"; id
   const to = data ? Math.min(data.page * data.perPage, data.total) : 0;
   const noun = data?.total === 1 ? "risk" : "risks";
   const summary = `Showing ${from === to ? from : `${from} to ${to}`} of ${data?.total} ${noun} in the ${division || departmentId ? registerName : "enterprise register"}${filters.month ? `, as at ${monthLabel(filters.month)}` : ""}`;
-  const lastPage = data ? Math.ceil(data.total / PER_PAGE) : 1;
 
   return (
     <div className="flex flex-col gap-7">
@@ -174,16 +174,9 @@ export function RegisterPage({ mode, id }: { mode: "department" | "division"; id
             }
           />
           {data && data.total > 0 && (
-            <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-3">
               <p className="text-[14px] leading-normal text-ink-muted">{summary}</p>
-              <div className="flex gap-2">
-                <button type="button" className="btn-secondary btn-auto" disabled={filters.page <= 1} onClick={() => setState((f) => ({ ...f, page: f.page - 1 }))}>
-                  Previous
-                </button>
-                <button type="button" className="btn-secondary btn-auto" disabled={filters.page >= lastPage} onClick={() => setState((f) => ({ ...f, page: f.page + 1 }))}>
-                  Next
-                </button>
-              </div>
+              <RegisterFooter page={filters.page} perPage={filters.perPage} total={data.total} onPage={(page) => setState((f) => ({ ...f, page }))} onPerPage={(perPage) => setState((f) => ({ ...f, perPage, page: 1 }))} />
             </div>
           )}
         </>

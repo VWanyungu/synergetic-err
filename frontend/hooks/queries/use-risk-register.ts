@@ -23,6 +23,7 @@ export interface RegisterFilters {
   response: string;
   sort: string;
   page: number;
+  perPage: number;
 }
 
 export const DEFAULT_FILTERS: RegisterFilters = {
@@ -39,10 +40,11 @@ export const DEFAULT_FILTERS: RegisterFilters = {
   response: "",
   sort: "latest",
   page: 1,
+  perPage: PER_PAGE,
 };
 
 export function toQuery(f: RegisterFilters) {
-  const p = new URLSearchParams({ page: String(f.page), perPage: String(PER_PAGE), sort: f.sort });
+  const p = new URLSearchParams({ page: String(f.page), perPage: String(f.perPage), sort: f.sort });
   const live = f.status.filter((x) => x !== "archived");
   if (live.length === 1) p.set("status", live[0]!);
   if (f.departmentId) p.set("departmentId", f.departmentId);
