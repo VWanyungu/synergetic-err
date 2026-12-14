@@ -62,7 +62,7 @@ export function StatusCards({ data }: { data: DashboardSummary }) {
     <div className="flex flex-col gap-4 sm:gap-6 lg:flex-row">
       <StatusCard
         title="Review compliance"
-        href={`${register}?status=all&review=reviewed`}
+        href={`${register}?status=all&review=not_reviewed`}
         hero={`${pct(review.reviewed, review.total)}%`}
         caption={`${n(review.total)} reviewed`}
         stats={[
