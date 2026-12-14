@@ -41,7 +41,7 @@ export const csv = (valid: readonly string[]) =>
       return parts.every((p) => valid.includes(p)) ? parts : helpers.error('any.invalid');
     });
 
-const registerQuerySchema = Joi.object({
+export const registerQuerySchema = Joi.object({
   departmentId: Joi.string().uuid().empty(''),
   divisionId: Joi.string().uuid().empty(''),
   q: Joi.string().trim().max(100).empty(''),
@@ -59,7 +59,7 @@ const registerQuerySchema = Joi.object({
   perPage: Joi.number().integer().min(1).max(100).default(8),
 });
 
-type RegisterFilters = {
+export type RegisterFilters = {
   departmentId?: string;
   divisionId?: string;
   /** Access scope (not a user filter): only these departments' risks. */
@@ -191,16 +191,8 @@ const ORDER: Record<string, OrderBy[]> = {
 export const orderFor = (sort: string, rating: string) =>
   (ORDER[sort] ?? ORDER.latest!).map((o) => (o.column === 'r.rating' ? { ...o, column: db.raw(rating) as unknown as string } : o));
 
-// GET /risks/register — filtered, sorted, paginated list plus the facet counts the register's controls show.
-router.get('/register', async (req, res) => {
-  const { error, value } = registerQuerySchema.validate(req.query, { abortEarly: false, stripUnknown: true });
-  if (error) {
-    res.status(400).json({ status: 'error', data: null, message: error.message });
-    return;
-  }
-  const f = value as RegisterFilters & { sort: string; page: number; perPage: number };
-  const userId = req.user!.userId;
-  // A Risk Champion or Department Lead only ever sees their own department's register; a Division Lead only their division's.
+/** A Risk Champion or Department Lead only ever sees their own department's register; a Division Lead only their division's. */
+export async function applyAccessScope(f: RegisterFilters, userId: string) {
   const { departments: own, divisions: ownDivisions, alsoDivisions } = await scopes(userId);
   if (own) {
     f.departmentIds = own;
@@ -210,6 +202,18 @@ router.get('/register', async (req, res) => {
     f.divisionIds = ownDivisions;
     f.departmentId = undefined;
   }
+}
+
+// GET /risks/register — filtered, sorted, paginated list plus the facet counts the register's controls show.
+router.get('/register', async (req, res) => {
+  const { error, value } = registerQuerySchema.validate(req.query, { abortEarly: false, stripUnknown: true });
+  if (error) {
+    res.status(400).json({ status: 'error', data: null, message: error.message });
+    return;
+  }
+  const f = value as RegisterFilters & { sort: string; page: number; perPage: number };
+  const userId = req.user!.userId;
+  await applyAccessScope(f, userId);
 
   try {
     const rating = ratingSql(f.month);
