@@ -542,15 +542,25 @@ const toRow = (b: Record<string, unknown>) => ({
   ...(b.status !== undefined && { status: b.status }),
 });
 
+/** Saves an edit to one mitigation plan inside the caller's transaction and logs a status change. Shared by the single edit and the bulk upload. */
+export async function applyPlanEdit(t: Knex.Transaction, plan: { id: string; risk_id: string; title: string; status: string }, actorId: string, b: Record<string, unknown>, source?: string) {
+  await t('mitigation_actions').where({ id: plan.id }).update({ ...toRow(b), updated_at: t.fn.now() });
+  if (b.status !== undefined && b.status !== plan.status)
+    await log(t, plan.risk_id, actorId, 'mitigation_status', { plan: b.title ?? plan.title, from: plan.status, to: b.status, ...(source && { source }) });
+}
+
+/** Inserts a mitigation plan inside the caller's transaction and logs it. Shared by the single create and the bulk upload. */
+export async function applyPlanAdd(t: Knex.Transaction, riskId: string, actorId: string, b: Record<string, unknown>, source?: string) {
+  const [a] = await t('mitigation_actions').insert({ risk_id: riskId, status: 'not_started', ...toRow(b) }).returning('id');
+  await log(t, riskId, actorId, 'mitigation_added', { plan: b.title, ...(source && { source }) });
+  return a as { id: string };
+}
+
 router.post('/:id/actions', async (req, res) => {
   try {
     const { risk, v } = await editable(req);
     const b = check<Record<string, unknown>>(planSchema.fork(['title'], (s) => s.required()), req.body);
-    const row = await db.transaction(async (t) => {
-      const [a] = await t('mitigation_actions').insert({ risk_id: risk.id, status: 'not_started', ...toRow(b) }).returning('id');
-      await log(t, risk.id, v.id, 'mitigation_added', { plan: b.title });
-      return a;
-    });
+    const row = await db.transaction((t) => applyPlanAdd(t, risk.id, v.id, b));
     ok(res, { id: row.id }, 'Mitigation plan added', 201);
   } catch (err) {
     fail(res, err);
@@ -564,10 +574,7 @@ router.patch('/:id/actions/:aid', async (req, res) => {
     const b = check<Record<string, unknown>>(planSchema.min(1), req.body);
     const plan = await db('mitigation_actions').where({ id: aid, risk_id: risk.id }).first();
     if (!plan) throw new HttpError(404, 'Mitigation plan not found');
-    await db.transaction(async (t) => {
-      await t('mitigation_actions').where({ id: aid }).update({ ...toRow(b), updated_at: t.fn.now() });
-      if (b.status !== undefined && b.status !== plan.status) await log(t, risk.id, v.id, 'mitigation_status', { plan: b.title ?? plan.title, from: plan.status, to: b.status });
-    });
+    await db.transaction((t) => applyPlanEdit(t, plan, v.id, b));
     ok(res, null, 'Mitigation plan updated');
   } catch (err) {
     fail(res, err);
