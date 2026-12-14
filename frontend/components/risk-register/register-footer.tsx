@@ -24,17 +24,18 @@ function Round({ label, disabled, onClick, children }: { label: string; disabled
 }
 
 /** Register footer: rows per page on the left; first, previous, next and last with "Page X of N" on the right. */
-export function RegisterFooter({ page, perPage, total, onPage, onPerPage }: { page: number; perPage: number; total: number; onPage: (page: number) => void; onPerPage: (n: number) => void }) {
+export function RegisterFooter({ summary, page, perPage, total, onPage, onPerPage }: { summary: string; page: number; perPage: number; total: number; onPage: (page: number) => void; onPerPage: (n: number) => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useOutsideClick(ref, () => setOpen(false));
   const last = Math.max(Math.ceil(total / perPage), 1);
 
   return (
-    <div className="flex items-center justify-between gap-3 border-t border-line pt-4 text-[14px]">
+    <div className="flex items-center justify-between gap-3 pt-4 text-[14px]">
+      <div className="flex items-center gap-4 sm:gap-6">
       <div ref={ref} className="relative flex items-center gap-2 text-ink-muted" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
-        <span className="hidden sm:inline">Rows per page</span>
-        <button type="button" aria-haspopup="listbox" aria-expanded={open} aria-label="Rows per page" onClick={() => setOpen((o) => !o)} className="flex cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1 font-medium text-ink hover:bg-field">
+        <span className="hidden text-[14px] leading-normal sm:inline">Rows per page</span>
+        <button type="button" aria-haspopup="listbox" aria-expanded={open} aria-label="Rows per page" onClick={() => setOpen((o) => !o)} className="flex cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1 text-[14px] font-medium leading-normal text-ink hover:bg-field">
           {perPage}
           <ChevronsUpDown className="size-3.5" />
         </button>
@@ -43,6 +44,8 @@ export function RegisterFooter({ page, perPage, total, onPage, onPerPage }: { pa
             <DropdownList items={SIZES} selectedId={String(perPage)} onSelect={(id) => { onPerPage(Number(id)); setOpen(false); }} />
           </div>
         )}
+      </div>
+        <span className="hidden whitespace-nowrap text-[14px] leading-normal text-ink-muted md:inline">{summary}</span>
       </div>
       <div className="flex items-center gap-1.5 sm:gap-2">
         <span className="mr-1 whitespace-nowrap font-medium sm:mr-2">Page {page} of {last}</span>

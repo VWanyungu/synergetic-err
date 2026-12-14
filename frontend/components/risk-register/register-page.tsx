@@ -112,7 +112,7 @@ export function RegisterPage({ mode, id }: { mode: "department" | "division"; id
   const from = data ? (data.page - 1) * data.perPage + 1 : 0;
   const to = data ? Math.min(data.page * data.perPage, data.total) : 0;
   const noun = data?.total === 1 ? "risk" : "risks";
-  const summary = `Showing ${from === to ? from : `${from} to ${to}`} of ${data?.total} ${noun} in the ${division || departmentId ? registerName : "enterprise register"}${filters.month ? `, as at ${monthLabel(filters.month)}` : ""}`;
+  const summary = `Showing ${from === to ? from : `${from} to ${to}`} of ${data?.total} ${noun}`;
 
   return (
     <div className="flex flex-col gap-7">
@@ -174,10 +174,7 @@ export function RegisterPage({ mode, id }: { mode: "department" | "division"; id
             }
           />
           {data && data.total > 0 && (
-            <div className="flex flex-col gap-3">
-              <p className="text-[14px] leading-normal text-ink-muted">{summary}</p>
-              <RegisterFooter page={filters.page} perPage={filters.perPage} total={data.total} onPage={(page) => setState((f) => ({ ...f, page }))} onPerPage={(perPage) => setState((f) => ({ ...f, perPage, page: 1 }))} />
-            </div>
+            <RegisterFooter summary={summary} page={filters.page} perPage={filters.perPage} total={data.total} onPage={(page) => setState((f) => ({ ...f, page }))} onPerPage={(perPage) => setState((f) => ({ ...f, perPage, page: 1 }))} />
           )}
         </>
       )}
