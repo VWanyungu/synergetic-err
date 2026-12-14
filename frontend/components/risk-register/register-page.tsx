@@ -36,7 +36,7 @@ export function RegisterPage({ mode, id }: { mode: "department" | "division"; id
   const params = useSearchParams();
   const pathname = usePathname();
   // Coming back from a risk's page (restore=1) reopens the register with the filters it had.
-  const [state, setState] = useState<RegisterFilters>(() => carried ?? (params.has("restore") ? readSavedRegister(pathname) : null) ?? { ...DEFAULT_FILTERS, category: params.get("category") ?? "", status: params.get("status") === "all" ? [] : DEFAULT_FILTERS.status, reviewState: params.get("review") === "reviewed" ? ["reviewed"] : [], response: params.get("response") ?? "", quick: params.get("quick") === "noMitigation" ? ["noMitigation"] : [] });
+  const [state, setState] = useState<RegisterFilters>(() => carried ?? (params.has("restore") ? readSavedRegister(pathname) : null) ?? { ...DEFAULT_FILTERS, categories: params.get("category") ? [params.get("category")!] : [], status: params.get("status") === "all" ? [] : DEFAULT_FILTERS.status, reviewState: params.get("review") === "reviewed" ? ["reviewed"] : [], responses: params.get("quick") === "noMitigation" ? ["noPlan"] : params.get("response") ? [params.get("response")!] : [] });
   useEffect(() => {
     carried = null;
   }, []);
@@ -47,8 +47,10 @@ export function RegisterPage({ mode, id }: { mode: "department" | "division"; id
     router.push(href);
   };
   // A department register's department comes from the route ("all" means none). On a division register it is an ordinary filter.
-  const routeDepartment = division ? state.departmentId : id === "all" ? "" : id;
-  const filters = { ...state, departmentId: routeDepartment, divisionId: division ? id : "", month };
+  const routeDepartment = division ? "" : id === "all" ? "" : id;
+  // Division registers and the all-departments register filter by several departments; one department's register is that department.
+  const multiDepartment = division || !routeDepartment;
+  const filters = { ...state, departmentId: routeDepartment, departmentIds: multiDepartment ? state.departmentIds : [], divisionId: division ? id : "", month };
   const departments = useDepartments();
   const owners = useRiskFormOptions();
   const me = useMe().data;
@@ -72,18 +74,10 @@ export function RegisterPage({ mode, id }: { mode: "department" | "division"; id
   // Any filter change goes back to page 1, unless it is the page change itself.
   const change = ({ month: m, departmentId: d, ...patch }: Partial<RegisterFilters>) => {
     if (m !== undefined) setMonth(m);
-    if (d !== undefined) {
-      // On a department register the department is the register being viewed, so picking another opens that register.
-      if (division) setState((f) => ({ ...f, departmentId: d }));
-      else switchTo(`/risks/register/${d || "all"}`);
-    }
+    // On a department register the department is the register being viewed, so picking another opens that register.
+    if (d !== undefined && !multiDepartment) switchTo(`/risks/register/${d || "all"}`);
     setState((f) => ({ ...f, page: 1, ...patch }));
   };
-
-  // One dropdown, two kinds of filter: a risk response, or the absence of any plan.
-  const mitigation = filters.quick.includes("noMitigation") ? "noPlan" : filters.response;
-  const pickMitigation = (id: string) =>
-    change({ response: id === "noPlan" ? "" : id, quick: id === "noPlan" ? [...filters.quick, "noMitigation"] : filters.quick.filter((k) => k !== "noMitigation") });
 
   const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
   const chips: Chip[] = [
@@ -92,21 +86,21 @@ export function RegisterPage({ mode, id }: { mode: "department" | "division"; id
       : departmentId
         ? [{ id: "register", label: `Register: ${registerName.replace(/ register$/, "")}`, onRemove: own ? undefined : () => router.push("/risks/register/all") }]
         : []),
-    ...(division && departmentId ? [{ id: "department", label: `Department: ${nameOf(departmentId, false)}`, onRemove: () => change({ departmentId: "" }) }] : []),
+    ...(filters.departmentIds.length ? [{ id: "department", label: `Department: ${filters.departmentIds.map((d) => nameOf(d, false)).join(", ")}`, onRemove: () => change({ departmentIds: [] }) }] : []),
     ...(statusFiltered(filters.status) ? [{ id: "status", label: `Status: ${filters.status.map(cap).join(", ")}`, onRemove: () => change({ status: [] }) }] : []),
     ...(filters.rating.length ? [{ id: "rating", label: `Rating: ${filters.rating.map(cap).join(", ")}`, onRemove: () => change({ rating: [] }) }] : []),
     ...(filters.month ? [{ id: "month", label: `Snapshot: ${monthLabel(filters.month)}`, onRemove: () => change({ month: "" }) }] : []),
     ...(filters.reviewState.length === 1
       ? [{ id: "review", label: `${filters.reviewState[0] === "reviewed" ? "Reviewed" : "Not reviewed"}: ${monthLabel(filters.month || currentMonth())}`, onRemove: () => change({ reviewState: [] }) }]
       : []),
-    ...(mitigation ? [{ id: "mitigation", label: `Mitigation: ${MITIGATION.find((m) => m.id === mitigation)!.name}`, onRemove: () => pickMitigation("") }] : []),
-    ...(filters.ownerId ? [{ id: "owner", label: `Owner: ${owners.data?.owners.find((o) => o.id === filters.ownerId)?.name ?? "…"}`, onRemove: () => change({ ownerId: "" }) }] : []),
-    ...(filters.category ? [{ id: "category", label: `Category: ${filters.category}`, onRemove: () => change({ category: "" }) }] : []),
+    ...(filters.responses.length ? [{ id: "mitigation", label: `Mitigation: ${filters.responses.map((r) => MITIGATION.find((m) => m.id === r)?.name ?? r).join(", ")}`, onRemove: () => change({ responses: [] }) }] : []),
+    ...(filters.ownerIds.length ? [{ id: "owner", label: `Owner: ${filters.ownerIds.map((o) => owners.data?.owners.find((x) => x.id === o)?.name ?? "…").join(", ")}`, onRemove: () => change({ ownerIds: [] }) }] : []),
+    ...(filters.categories.length ? [{ id: "category", label: `Category: ${filters.categories.join(", ")}`, onRemove: () => change({ categories: [] }) }] : []),
     ...(filters.sort !== "latest" ? [{ id: "order", label: `Order: ${ORDERS.find((o) => o.id === filters.sort)?.name ?? filters.sort}`, onRemove: () => change({ sort: "latest" }) }] : []),
     ...(filters.q ? [{ id: "q", label: `Search: ${filters.q}`, onRemove: () => change({ q: "" }) }] : []),
   ];
   const clearAll = () => {
-    change({ status: [], quick: [], response: "", rating: [], month: "", reviewState: [], ownerId: "", q: "", category: "", sort: "latest", ...(division ? { departmentId: "" } : {}) });
+    change({ status: [], quick: [], responses: [], rating: [], month: "", reviewState: [], ownerIds: [], q: "", categories: [], sort: "latest", departmentIds: [] });
     if (!division && departmentId && !own) router.push("/risks/register/all");
   };
 
@@ -144,8 +138,9 @@ export function RegisterPage({ mode, id }: { mode: "department" | "division"; id
           categories={data?.facets.categories ?? []}
           owners={owners.data?.owners ?? []}
           departments={(departments.data ?? []).map((d) => ({ id: d.id, name: d.name }))}
-          mitigation={mitigation}
-          onMitigation={pickMitigation}
+          mitigation={filters.responses}
+          onMitigation={(responses) => change({ responses })}
+          multiDepartment={multiDepartment}
           onClear={clearAll}
           onClose={() => setPanelOpen(false)}
           canClear={activeCount > 0}

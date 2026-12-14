@@ -15,18 +15,16 @@ import { useRiskCommand, useRiskDetail } from "@/hooks/queries/use-risk-detail";
 import { RiskDialog } from "@/components/risk-detail/dialogs";
 import { useRegisters } from "@/hooks/queries/use-registers";
 import { useDepartments } from "@/hooks/queries/use-risks";
-import { useRiskFormOptions } from "@/hooks/queries/use-create-risk";
 import { RisksSkeleton } from "@/components/risks/risks-empty";
 import { LEVEL_TEXT, riskLevel, type MitigationAction, type RatingBand, type RegisterData, type RegisterRisk } from "@/lib/risk";
 import { BELOW, clampToViewport } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
 const COL = {
-  department: "hidden w-[130px] shrink-0 lg:flex",
-  rating: "w-[70px] shrink-0 sm:w-[90px]",
-  owner: "hidden w-[140px] shrink-0 md:flex",
-  status: "hidden w-[100px] shrink-0 sm:flex",
-  date: "hidden w-[100px] shrink-0 lg:flex",
+  department: "hidden w-[170px] shrink-0 lg:flex",
+  rating: "w-[70px] shrink-0 sm:w-[110px]",
+  status: "hidden w-[130px] shrink-0 sm:flex",
+  date: "hidden w-[130px] shrink-0 lg:flex",
   actions: "hidden w-[104px] shrink-0 justify-end gap-0.5 sm:flex",
 };
 const HEAD = "text-[11px] font-medium uppercase leading-[1.3] tracking-[0.66px]";
@@ -45,11 +43,6 @@ const fmt = (iso: string | null) => {
   const month = d.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" });
   return `${String(d.getUTCDate()).padStart(2, "0")} ${month} ${d.getUTCFullYear()}`;
 };
-
-function Owner({ name }: { name: string | null }) {
-  if (!name) return <span className="text-[14px] text-placeholder">Unassigned</span>;
-  return <span className="truncate text-[14px] leading-normal">{name}</span>;
-}
 
 function StatusPill({ closed, archived }: { closed: boolean; archived: boolean }) {
   return archived ? (
@@ -70,7 +63,7 @@ function StatusPill({ closed, archived }: { closed: boolean; archived: boolean }
   );
 }
 
-type MenuKey = "department" | "rating" | "owner" | "status" | "review";
+type MenuKey = "department" | "rating" | "status" | "review";
 
 function Header({
   filters,
@@ -86,7 +79,6 @@ function Header({
 }) {
   const [open, setOpen] = useState<MenuKey | null>(null);
   const ref = useRef<HTMLDivElement>(null);
-  const owners = useRiskFormOptions();
   const registers = useRegisters();
   const departments = useDepartments();
   // On a division register the department filter is the owning department, so every department is on offer even to a champion.
@@ -119,11 +111,10 @@ function Header({
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-line pb-3 sm:flex-nowrap sm:gap-3">
         <span className="hidden w-6 shrink-0 sm:block" />
         <div className={cn(HEAD, "hidden h-7 flex-1 items-center text-ink-muted sm:flex")}>Risk</div>
-        {label("Department", "max-lg:hidden lg:w-[130px] lg:shrink-0")}
+        {label("Department", "max-lg:hidden lg:w-[170px] lg:shrink-0")}
         {label("Rating", COL.rating)}
-        {label("Owner", "max-md:hidden md:w-[140px] md:shrink-0")}
-        {label("Status", "max-sm:hidden sm:w-[100px] sm:shrink-0")}
-        {label("Last review", "max-lg:hidden lg:w-[100px] lg:shrink-0")}
+        {label("Status", "max-sm:hidden sm:w-[130px] sm:shrink-0")}
+        {label("Last review", "max-lg:hidden lg:w-[130px] lg:shrink-0")}
         <div className={cn(HEAD, "hidden h-7 w-[104px] shrink-0 items-center justify-end text-ink-muted sm:flex")}>Actions</div>
       </div>
     );
@@ -133,7 +124,7 @@ function Header({
     <div ref={ref} className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-line pb-3 sm:flex-nowrap sm:gap-3">
       <span className="hidden w-6 shrink-0 sm:block" />
       <div className={cn(HEAD, "hidden h-7 flex-1 items-center text-ink-muted sm:flex")}>Risk</div>
-      <div className={cn("relative flex h-7 items-center sm:hidden lg:flex lg:w-[130px] lg:shrink-0")}>
+      <div className={cn("relative flex h-7 items-center sm:hidden lg:flex lg:w-[170px] lg:shrink-0")}>
         <button type="button" onClick={() => toggle("department")} className={cell(!!filters.departmentId, open === "department")}>
           Department
           {caret(open === "department")}
@@ -168,23 +159,7 @@ function Header({
           />
         )}
       </div>
-      <div className={cn("relative flex h-7 items-center sm:hidden md:flex md:w-[140px] md:shrink-0")}>
-        <button type="button" onClick={() => toggle("owner")} className={cell(!!filters.ownerId, open === "owner")}>
-          Owner
-          {caret(open === "owner")}
-        </button>
-        {open === "owner" && (
-          // The option list itself, straight under the header, with no card or trigger around it.
-          <div ref={clampToViewport} className={cn(BELOW, "absolute left-0 top-full z-30 mt-2 w-[240px] rounded-2xl border border-line bg-surface p-1.5 shadow-[0_4px_16px_rgba(0,0,0,0.08)]")} role="dialog">
-            <DropdownList
-              selectedId={filters.ownerId}
-              items={[{ id: "", name: "All owners" }, ...(owners.data?.owners ?? [])]}
-              onSelect={(ownerId) => apply({ ownerId, page: 1 })}
-            />
-          </div>
-        )}
-      </div>
-      <div className={cn("relative flex h-7 items-center sm:w-[100px] sm:shrink-0")}>
+      <div className={cn("relative flex h-7 items-center sm:w-[130px] sm:shrink-0")}>
         <button type="button" onClick={() => toggle("status")} className={cell(statusFiltered(filters.status), open === "status")}>
           Status
           {caret(open === "status")}
@@ -202,7 +177,7 @@ function Header({
           />
         )}
       </div>
-      <div className={cn("relative flex h-7 items-center sm:hidden lg:flex lg:w-[100px] lg:shrink-0")}>
+      <div className={cn("relative flex h-7 items-center sm:hidden lg:flex lg:w-[130px] lg:shrink-0")}>
         <button type="button" onClick={() => toggle("review")} className={cell(filters.reviewState.length === 1, open === "review")}>
           Last review
           {caret(open === "review")}
@@ -284,13 +259,12 @@ function Panel({ risk, compact }: { risk: RegisterRisk; compact?: boolean }) {
           <span className={cn(HEAD, "flex-1 text-ink-muted")}>Mitigation actions</span>
           {!compact && (
             <>
-              <span className={cn(HEAD, "hidden w-[130px] shrink-0 lg:block")} />
-              <span className={cn("w-[70px] shrink-0 sm:w-[90px]")} />
+              <span className={cn(HEAD, "hidden w-[170px] shrink-0 lg:block")} />
+              <span className={cn("w-[70px] shrink-0 sm:w-[110px]")} />
             </>
           )}
-          <span className={cn(HEAD, "hidden w-[140px] shrink-0 text-ink-muted md:block")}>Owner</span>
-          <span className={cn(HEAD, "hidden w-[100px] shrink-0 text-ink-muted sm:block")}>Status</span>
-          <span className={cn(HEAD, "hidden w-[100px] shrink-0 text-ink-muted lg:block")}>Due date</span>
+          <span className={cn(HEAD, "hidden w-[130px] shrink-0 text-ink-muted sm:block")}>Status</span>
+          <span className={cn(HEAD, "hidden w-[130px] shrink-0 text-ink-muted lg:block")}>Due date</span>
         </div>
 
         {actions.isPending ? (
@@ -307,23 +281,20 @@ function Panel({ risk, compact }: { risk: RegisterRisk; compact?: boolean }) {
                 <span className="w-6 shrink-0" />
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="text-[14px] font-medium leading-[1.4]">{a.title}</span>
-                  <span className="text-[13px] leading-normal text-ink-muted sm:hidden">{ACTION_STATUS[a.status].label}{a.dueDate ? ` · due ${fmt(a.dueDate)}` : ""}</span>
+                  <span className="text-[13px] leading-normal text-ink-muted">{a.owner ?? "Unassigned"}<span className="sm:hidden"> · {ACTION_STATUS[a.status].label}{a.dueDate ? ` · due ${fmt(a.dueDate)}` : ""}</span></span>
                 </span>
                 {!compact && (
                   <>
-                    <span className="hidden w-[130px] shrink-0 lg:block" />
-                    <span className="w-[70px] shrink-0 sm:w-[90px]" />
+                    <span className="hidden w-[170px] shrink-0 lg:block" />
+                    <span className="w-[70px] shrink-0 sm:w-[110px]" />
                   </>
                 )}
-                <span className="hidden w-[140px] shrink-0 items-center gap-2 md:flex">
-                  <Owner name={a.owner} />
-                </span>
-                <span className="hidden w-[100px] shrink-0 sm:flex">
+                <span className="hidden w-[130px] shrink-0 sm:flex">
                   <span className={cn("flex h-[22px] items-center rounded-full px-2 text-[13px] leading-normal", ACTION_STATUS[a.status].cls)}>
                     {ACTION_STATUS[a.status].label}
                   </span>
                 </span>
-                <span className={cn("hidden w-[100px] shrink-0 text-[14px] leading-normal lg:block", overdue ? "text-danger-fg" : "text-ink-muted")}>
+                <span className={cn("hidden w-[130px] shrink-0 text-[14px] leading-normal lg:block", overdue ? "text-danger-fg" : "text-ink-muted")}>
                   {fmt(a.dueDate)}
                 </span>
               </div>
@@ -371,14 +342,11 @@ export function Row({ risk, expanded, onToggle, compact }: { risk: RegisterRisk;
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <Link href={`/risks/${risk.id}`} title={risk.title} className="max-w-[min(100%,420px)] cursor-pointer self-start truncate text-[14px] font-medium leading-[1.4] hover:text-brand hover:underline">{risk.title}</Link>
           <span className="text-[13px] leading-normal text-ink-muted">{risk.category}</span>
-          <span className="truncate text-[13px] leading-normal text-ink-muted sm:hidden">{risk.department} · {risk.owner ?? "Unassigned"}</span>
+          <span className="truncate text-[13px] leading-normal text-ink-muted sm:hidden">{risk.department}</span>
         </span>
         <span className={cn("items-center text-[14px] leading-normal", COL.department)}>{risk.department}</span>
         <span className={cn("flex items-center text-[15px] font-medium leading-[1.6]", COL.rating, LEVEL_TEXT[riskLevel(risk.rating)])}>
           {risk.rating}
-        </span>
-        <span className={cn("items-center gap-2", COL.owner)}>
-          <Owner name={risk.owner} />
         </span>
         {!compact && (
           <>
