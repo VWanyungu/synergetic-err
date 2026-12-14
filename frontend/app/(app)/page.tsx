@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, Smile } from "lucide-react";
+import { ChevronRight } from "lucide-react";
+import { GreetingIcon } from "@/components/dashboard/greeting-icon";
 import { Alert } from "@/components/auth/auth-ui";
 import { BreakdownCard } from "@/components/dashboard/breakdown-card";
 import { Card } from "@/components/dashboard/card";
@@ -49,7 +50,7 @@ export default function DashboardPage() {
       <header className="flex flex-col gap-4 pb-2 sm:pb-4 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="flex items-center gap-3 text-[26px] sm:text-[32px] font-semibold leading-[1.15] tracking-[-0.96px]">
           {greeting()}, {data?.firstName}
-          <Smile className="size-8 shrink-0" strokeWidth={1.5} aria-hidden />
+          <GreetingIcon />
         </h1>
         <div className="flex flex-wrap items-center gap-2">
           <Dropdown
