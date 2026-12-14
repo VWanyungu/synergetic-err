@@ -102,9 +102,9 @@ const RATINGS: { id: RatingBand; label: string; dot: string; hint: string }[] = 
 ];
 
 const STATUS_HINT = {
-  active: "Open or in progress: risks still being managed.",
-  inactive: "Closed risks that are no longer being managed.",
-  archived: "Risks taken off the live register. Shown on their own.",
+  active: "Risks being actively managed",
+  inactive: "Risks no longer being managed",
+  archived: "Soft deleted risks taken off the live register",
 };
 
 /**

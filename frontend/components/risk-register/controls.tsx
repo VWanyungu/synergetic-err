@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ChevronRight, ChevronsUpDown, Plus, Search, X } from "lucide-react";
+import { ChevronRight, ChevronsUpDown, FileSpreadsheet, Plus, Search, X } from "lucide-react";
 import Link from "next/link";
 import { DropdownList, type DropdownItem } from "@/components/ui/dropdown";
 import { useOutsideClick } from "@/hooks/use-outside-click";
@@ -29,7 +29,7 @@ function CrumbSwitcher({ items, selectedId, onSelect }: { items: DropdownItem[];
   );
 }
 
-export function PageHeader({ kind, name, switcher, canCreate = true }: { kind: "department" | "division"; name: string; canCreate?: boolean; switcher?: { items: DropdownItem[]; selectedId: string; onSelect: (id: string) => void } }) {
+export function PageHeader({ kind, name, switcher, canCreate = true, onBulk }: { kind: "department" | "division"; name: string; canCreate?: boolean; /** Opens the bulk update dialog; omitted for roles that cannot edit. */ onBulk?: () => void; switcher?: { items: DropdownItem[]; selectedId: string; onSelect: (id: string) => void } }) {
   return (
     <div className="flex flex-col gap-2">
       <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 pb-3 text-[14px] leading-normal">
@@ -42,12 +42,20 @@ export function PageHeader({ kind, name, switcher, canCreate = true }: { kind: "
       </nav>
       <div className="flex items-end justify-between gap-3">
         <h1 className="text-[26px] sm:text-[32px] font-semibold leading-[1.15] tracking-[-0.96px]">Risk Register</h1>
-        {canCreate && (
-          <Link href="/risks/new" className="btn-primary btn-auto">
-            <Plus className="size-[18px]" strokeWidth={2.5} />
-            New risk
-          </Link>
-        )}
+        <div className="flex items-center gap-2 sm:gap-3">
+          {onBulk && (
+            <button type="button" onClick={onBulk} className="btn-secondary btn-auto">
+              <FileSpreadsheet className="size-[18px]" strokeWidth={1.5} aria-hidden />
+              Bulk update
+            </button>
+          )}
+          {canCreate && (
+            <Link href="/risks/new" className="btn-primary btn-auto">
+              <Plus className="size-[18px]" strokeWidth={2.5} />
+              New risk
+            </Link>
+          )}
+        </div>
       </div>
     </div>
   );
