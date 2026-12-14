@@ -33,5 +33,5 @@ export function GreetingIcon() {
 export function SantaCorner() {
   if (!isDecember()) return null;
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src="/santa.gif" alt="" width={112} height={112} className="pointer-events-none fixed bottom-0 left-0 z-10 hidden size-28 rounded-tr-2xl bg-white object-cover md:block" />;
+  return <img src="/santa.gif" alt="" width={112} height={112} className="pointer-events-none fixed bottom-0 left-0 z-10 hidden size-28 object-contain md:block" />;
 }
