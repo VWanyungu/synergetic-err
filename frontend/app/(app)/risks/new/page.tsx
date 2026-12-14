@@ -7,8 +7,10 @@ import { toast } from "sonner";
 import { RiskForm, type RiskFormValues } from "@/components/risk-form/risk-form";
 import { useCreateRisk } from "@/hooks/queries/use-create-risk";
 import { ApiError } from "@/lib/api-client";
+import { useRegisterHref } from "@/hooks/use-register-return";
 
 export default function NewRiskPage() {
+  const registerHref = useRegisterHref();
   const router = useRouter();
   const create = useCreateRisk();
 
@@ -41,7 +43,7 @@ export default function NewRiskPage() {
     <div className="flex w-full flex-col gap-8">
       <header className="flex flex-col gap-2">
         <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 pb-3 text-[14px] leading-normal">
-          <Link href="/risks" className="text-brand hover:underline">Risk Register</Link>
+          <Link href={registerHref} className="text-brand hover:underline">Risk Register</Link>
           <ChevronRight className="size-3 text-ink-muted" aria-hidden />
           <span className="text-ink-muted">New risk</span>
         </nav>

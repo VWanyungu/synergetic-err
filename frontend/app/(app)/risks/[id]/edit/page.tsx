@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { Alert } from "@/components/auth/auth-ui";
@@ -11,6 +11,7 @@ import { RiskForm, type RiskFormValues } from "@/components/risk-form/risk-form"
 import { Skeleton } from "@/components/risk-detail/ui";
 import { usePatchRisk, useRiskDetail } from "@/hooks/queries/use-risk-detail";
 import { ApiError } from "@/lib/api-client";
+import { useRegisterHref } from "@/hooks/use-register-return";
 import type { RiskDetail } from "@/lib/risk-detail";
 
 const startOf = (r: RiskDetail): Partial<RiskFormValues> => ({
@@ -31,7 +32,10 @@ export default function EditRiskPage() {
   const router = useRouter();
   const risk = useRiskDetail(id);
   const patch = usePatchRisk(id);
-  const back = `/risks/${id}`;
+  // Where the user came from (the register with its filters). Only in-app paths count, so a crafted link cannot send them elsewhere.
+  const registerHref = useRegisterHref();
+  const from = useSearchParams().get("from");
+  const back = from && /^\/(?!\/)/.test(from) ? from : `/risks/${id}`;
   const [transferring, setTransferring] = useState(false);
 
   const onSubmit = (v: RiskFormValues) => {
@@ -65,9 +69,9 @@ export default function EditRiskPage() {
     <div className="flex w-full flex-col gap-8">
       <header className="flex flex-col gap-2">
         <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 pb-3 text-[14px] leading-normal">
-          <Link href="/risks" className="text-brand hover:underline">Risk Register</Link>
+          <Link href={registerHref} className="text-brand hover:underline">Risk Register</Link>
           <ChevronRight className="size-3 text-ink-muted" aria-hidden />
-          {r ? <Link href={back} className="text-brand hover:underline">{r.code}</Link> : <span className="text-ink-muted">Risk</span>}
+          {r ? <Link href={`/risks/${id}`} className="text-brand hover:underline">{r.code}</Link> : <span className="text-ink-muted">Risk</span>}
           <ChevronRight className="size-3 text-ink-muted" aria-hidden />
           <span className="text-ink-muted">Edit</span>
         </nav>

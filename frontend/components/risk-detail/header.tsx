@@ -9,6 +9,7 @@ import { HistoryMenu } from "@/components/risk-detail/activity";
 import { Markdown } from "@/components/risk-detail/markdown";
 import { SaveCancel } from "@/components/risk-detail/ui";
 import { useOutsideClick } from "@/hooks/use-outside-click";
+import { useRegisterHref } from "@/hooks/use-register-return";
 import { usePatchRisk } from "@/hooks/queries/use-risk-detail";
 import { fmtDate, type RiskDetail } from "@/lib/risk-detail";
 import { cn } from "@/lib/utils";
@@ -68,6 +69,7 @@ function TransferHistory({ risk }: { risk: RiskDetail }) {
 }
 
 export function RiskHeader({ risk, tab, onTab, banner }: { risk: RiskDetail; tab: Tab; onTab: (t: Tab) => void; /** Shown between the breadcrumb and the title. */ banner?: React.ReactNode }) {
+  const registerHref = useRegisterHref();
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(risk.title);
   const [description, setDescription] = useState(risk.description);
@@ -81,7 +83,7 @@ export function RiskHeader({ risk, tab, onTab, banner }: { risk: RiskDetail; tab
   return (
     <header className="flex flex-col gap-3">
       <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[14px] leading-normal">
-        <Link href="/risks" className="text-brand hover:underline">Risk Register</Link>
+        <Link href={registerHref} className="text-brand hover:underline">Risk Register</Link>
         <ChevronRight className="size-3 text-ink-muted" aria-hidden />
         <span className="text-ink-muted">{risk.code}</span>
       </nav>

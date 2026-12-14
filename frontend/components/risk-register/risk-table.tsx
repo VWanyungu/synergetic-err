@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { RESTORE } from "@/hooks/use-register-return";
 import { Archive, ArchiveRestore, ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronsUpDown, ChevronUp, CircleCheck, CircleDashed, Eye, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { statusFiltered, useMitigationActions, type RegisterFilters } from "@/hooks/queries/use-risk-register";
@@ -350,6 +352,8 @@ function ArchiveDialog({ id, onClose }: { id: string; onClose: () => void }) {
 
 /** One expandable risk row. `compact` leaves out the status and last review columns, for narrower spaces. */
 export function Row({ risk, expanded, onToggle, compact }: { risk: RegisterRisk; expanded: boolean; onToggle: () => void; compact?: boolean }) {
+  // The edit page returns here, and the register reopens with the filters it had.
+  const here = `${usePathname()}?${RESTORE}`;
   const [archiving, setArchiving] = useState(false);
   return (
     <>
@@ -384,7 +388,7 @@ export function Row({ risk, expanded, onToggle, compact }: { risk: RegisterRisk;
             <span className={cn("items-center text-[14px] leading-normal text-ink-muted", COL.date)}>{fmt(risk.lastReviewedAt)}</span>
             <span className={cn("items-center", COL.actions)}>
               <Link href={`/risks/${risk.id}`} aria-label={`View ${risk.code}`} title="View risk" className={ICON_BTN}><Eye className="size-4" /></Link>
-              {!risk.archivedAt && <Link href={`/risks/${risk.id}/edit`} aria-label={`Edit ${risk.code}`} title="Edit risk" className={ICON_BTN}><Pencil className="size-4" /></Link>}
+              {!risk.archivedAt && <Link href={`/risks/${risk.id}/edit?from=${encodeURIComponent(here)}`} aria-label={`Edit ${risk.code}`} title="Edit risk" className={ICON_BTN}><Pencil className="size-4" /></Link>}
               <button type="button" aria-label={`${risk.archivedAt ? "Unarchive" : "Archive"} ${risk.code}`} title={risk.archivedAt ? "Unarchive risk" : "Archive risk"} onClick={() => setArchiving(true)} className={ICON_BTN}>
                 {risk.archivedAt ? <ArchiveRestore className="size-4" /> : <Archive className="size-4" />}
               </button>
