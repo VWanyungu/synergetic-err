@@ -12,10 +12,10 @@ const MAX_BYTES = 5 * 1024 * 1024;
 const SPRING = "motion-safe:transition-all motion-safe:duration-500 motion-safe:ease-[cubic-bezier(0.32,0.72,0,1)]";
 const short = (s: string) => (s === "" ? "empty" : s.length > 48 ? `${s.slice(0, 48)}…` : s);
 
-/** One step: a single bordered card, since the dialog around it already has the bezel. */
+/** One step: a plain section. */
 function Step({ n, title, delay, children }: { n: number; title: string; delay: number; children: React.ReactNode }) {
   return (
-    <section className="flex animate-fade-up flex-col gap-3 rounded-xl border border-line bg-surface p-4" style={{ "--delay": `${delay}ms` } as React.CSSProperties}>
+    <section className="flex animate-fade-up flex-col gap-3" style={{ "--delay": `${delay}ms` } as React.CSSProperties}>
       <div className="flex items-center gap-2.5">
         <span className="flex size-6 items-center justify-center rounded-full bg-field text-[12px] font-semibold tabular-nums">{n}</span>
         <h3 className="text-[15px] font-semibold leading-[1.4] tracking-[-0.15px]">{title}</h3>
@@ -190,7 +190,7 @@ export function BulkUpdateDialog({ query, onClose }: { query: string; onClose: (
                 >
                   <UploadCloud className="size-6 text-ink-muted" strokeWidth={1.5} aria-hidden />
                   <span className="text-[14px] font-medium">Drop the filled template here, or <span className="text-brand">browse</span></span>
-                  <span className="text-[13px] text-ink-muted">.xlsx, up to 5 MB. You will see every change before anything is saved.</span>
+                  <span className="text-[13px] text-ink-muted">.xlsx, up to 5 MB.</span>
                 </label>
               )}
               {problem && (

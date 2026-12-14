@@ -89,7 +89,6 @@ export default function DashboardPage() {
               </Link>
             </div>
             <RiskTable
-              columnFilters
               data={{ items: top.data?.top ?? [], total: top.data?.top.length ?? 0, page: 1, perPage: top.data?.top.length ?? 0, facets: { departments: {}, ratings: { high: 0, medium: 0, low: 0 }, categories: [] } }}
               loading={!top.data}
               filters={{ ...table, departmentId: data.departmentId }}
