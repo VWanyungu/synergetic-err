@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ActiveFilters, PageHeader, SearchBar, type Chip } from "@/components/risk-register/controls";
 import { FilterButton, FilterPanel, MITIGATION, ORDERS } from "@/components/risk-register/filter-panel";
 import { currentMonth, monthLabel } from "@/components/risk-register/filter-menus";
@@ -16,6 +16,7 @@ import { usePeriod } from "@/contexts/period-context";
 import { useDepartments } from "@/hooks/queries/use-risks";
 import { useMe } from "@/hooks/queries/use-me";
 import { isDivisionLead } from "@/lib/roles";
+import { readSavedRegister, saveRegister } from "@/hooks/use-register-return";
 
 // Switching register (a department, a division) remounts the page, which would drop every filter you had on.
 // The filters are parked here just before navigating and picked up by the next page.
@@ -33,10 +34,13 @@ export function RegisterPage({ mode, id }: { mode: "department" | "division"; id
   const { month, setMonth } = usePeriod();
   // The dashboard links here with filters already chosen (category, review, response) and every status shown.
   const params = useSearchParams();
-  const [state, setState] = useState<RegisterFilters>(() => carried ?? { ...DEFAULT_FILTERS, category: params.get("category") ?? "", status: params.get("status") === "all" ? [] : DEFAULT_FILTERS.status, reviewState: params.get("review") === "reviewed" ? ["reviewed"] : [], response: params.get("response") ?? "", quick: params.get("quick") === "noMitigation" ? ["noMitigation"] : [] });
+  const pathname = usePathname();
+  // Coming back from a risk's page (restore=1) reopens the register with the filters it had.
+  const [state, setState] = useState<RegisterFilters>(() => carried ?? (params.has("restore") ? readSavedRegister(pathname) : null) ?? { ...DEFAULT_FILTERS, category: params.get("category") ?? "", status: params.get("status") === "all" ? [] : DEFAULT_FILTERS.status, reviewState: params.get("review") === "reviewed" ? ["reviewed"] : [], response: params.get("response") ?? "", quick: params.get("quick") === "noMitigation" ? ["noMitigation"] : [] });
   useEffect(() => {
     carried = null;
   }, []);
+  useEffect(() => saveRegister(pathname, state), [pathname, state]);
   // Go to another register, keeping the filters that were on.
   const switchTo = (href: string) => {
     carried = { ...state, page: 1 };

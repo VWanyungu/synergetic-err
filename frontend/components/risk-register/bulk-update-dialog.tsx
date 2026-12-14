@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { ArrowDownToLine, ArrowRight, CircleCheck, FileSpreadsheet, TriangleAlert, UploadCloud, X } from "lucide-react";
+import { ArrowDownToLine, ArrowRight, CircleCheck, FileSpreadsheet, Info, TriangleAlert, UploadCloud, X } from "lucide-react";
 import { toast } from "sonner";
 import { Spinner } from "@/components/auth/auth-ui";
 import { Modal } from "@/components/risk-detail/ui";
@@ -147,6 +147,12 @@ export function BulkUpdateDialog({ query, onClose }: { query: string; onClose: (
         <>
           <div className="flex flex-col gap-3 px-5 pb-2 pt-5">
             <Step n={1} title="Download the template" delay={0}>
+              <p className="flex items-start gap-2 text-[14px] leading-normal text-ink-muted">
+                <Info className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden />
+                <span>
+                  You can edit existing risks and their mitigation plans. You cannot create new risks here, and you can add at most 25 new mitigation plans per file.
+                </span>
+              </p>
               <button type="button" onClick={download} disabled={template.isPending} className={cn("btn-secondary btn-auto group self-start !pr-1.5 active:scale-[0.98]", SPRING)}>
                 {template.isPending ? <Spinner /> : <FileSpreadsheet className="size-[18px]" strokeWidth={1.5} aria-hidden />}
                 Download .xlsx
