@@ -4,6 +4,7 @@ import { Users, Tokens, AccessRoles, wantedScopes } from '../database/utils/data
 import type { AdminCreateUserInput, UpdateUserInput } from '../database/utils/database.js';
 import { Cache } from '../database/utils/cache.js';
 import authorize from '../middlewares/authorize.js';
+import hashPassword from '../utils/hashPassword.js';
 import { SEED_PASSWORD_HASH } from '../seeds/01_users.js';
 import { sendRouteError } from '../utils/errors.js';
 import {
@@ -13,6 +14,7 @@ import {
   updateUserSchema,
   setUserStatusSchema,
   setForcePasswordResetSchema,
+  setUserPasswordSchema,
 } from '../utils/validation.js';
 
 const router = express.Router();
@@ -280,6 +282,28 @@ router.patch('/:id/force-password-reset', canWrite, async (req, res) => {
     }
     if (body.value.value) await revokeSessions(id);
     res.status(200).json({ status: 'success', data: { user }, message: 'Password reset requirement updated' });
+  } catch (err) {
+    sendRouteError(res, err);
+  }
+});
+
+// Admin-only: sets a new password for the user, signs them out and makes them choose their own at next sign-in.
+router.put('/:id/password', authorize([]), async (req, res) => {
+  const params = userIdParamSchema.validate(req.params);
+  const body = setUserPasswordSchema.validate(req.body ?? {});
+  if (params.error || body.error) {
+    res.status(400).json({ status: 'error', data: null, message: (params.error ?? body.error)!.message });
+    return;
+  }
+  try {
+    const { id } = params.value as { id: string };
+    const affected = await db('users').where({ id }).update({ password_hash: await hashPassword(body.value.password), must_reset_password: true, updated_at: db.fn.now() });
+    if (!affected) {
+      res.status(404).json({ status: 'error', data: null, message: 'User not found' });
+      return;
+    }
+    await revokeSessions(id);
+    res.status(200).json({ status: 'success', data: null, message: 'Password changed' });
   } catch (err) {
     sendRouteError(res, err);
   }
