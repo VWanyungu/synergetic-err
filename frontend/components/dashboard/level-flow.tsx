@@ -45,11 +45,11 @@ export function LevelFlow({ levels, href, className }: { levels: DashboardData["
           <span className="text-[44px] font-semibold leading-none tracking-[-1.32px]">{total}</span>
         </div>
         {ribbons.map((r) => (
-          <div key={r.key} className="absolute flex -translate-y-1/2 flex-col gap-0.5 whitespace-nowrap" style={{ left: `${(260 / W) * 100}%`, top: `${(r.centre / H) * 100}%` }}>
+          <Link key={r.key} href={`${href}?rating=${r.key}`} className="absolute flex -translate-y-1/2 flex-col gap-0.5 whitespace-nowrap rounded-md hover:opacity-70" style={{ left: `${(260 / W) * 100}%`, top: `${(r.centre / H) * 100}%` }}>
             <span className={`text-[11px] font-medium uppercase leading-[1.3] tracking-[0.66px] ${r.text}`}>{r.label}</span>
             <span className="text-[14px] font-medium leading-[1.4]">{r.count} {r.count === 1 ? "risk" : "risks"}</span>
             <span className="text-[13px] leading-normal text-ink-muted">{pct(r.count)}% of total</span>
-          </div>
+          </Link>
         ))}
       </div>
       <Link href={href} className="flex items-center justify-between border-t border-line pt-3 text-[13px] leading-normal text-ink-muted hover:text-ink">
