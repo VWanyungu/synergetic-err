@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { RESTORE } from "@/hooks/use-register-return";
-import { Archive, ArchiveRestore, ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronsUpDown, ChevronUp, CircleCheck, CircleDashed, Eye, Pencil } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowDown, ArrowLeftRight, ArrowUp, ChevronDown, ChevronRight, ChevronsUpDown, ChevronUp, CircleCheck, CircleDashed, Eye, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { statusFiltered, useMitigationActions, type RegisterFilters } from "@/hooks/queries/use-risk-register";
 import { useOutsideClick } from "@/hooks/use-outside-click";
@@ -25,7 +25,7 @@ const COL = {
   rating: "w-[70px] shrink-0 sm:w-[110px]",
   status: "hidden w-[130px] shrink-0 sm:flex",
   date: "hidden w-[130px] shrink-0 lg:flex",
-  actions: "hidden w-[104px] shrink-0 justify-end gap-0.5 sm:flex",
+  actions: "hidden w-[136px] shrink-0 justify-end gap-0.5 sm:flex",
 };
 const HEAD = "text-[11px] font-medium uppercase leading-[1.3] tracking-[0.66px]";
 
@@ -115,7 +115,7 @@ function Header({
         {label("Rating", COL.rating)}
         {label("Status", "max-sm:hidden sm:w-[130px] sm:shrink-0")}
         {label("Last review", "max-lg:hidden lg:w-[130px] lg:shrink-0")}
-        <div className={cn(HEAD, "hidden h-7 w-[104px] shrink-0 items-center justify-end text-ink-muted sm:flex")}>Actions</div>
+        <div className={cn(HEAD, "hidden h-7 w-[136px] shrink-0 items-center justify-end text-ink-muted sm:flex")}>Actions</div>
       </div>
     );
   }
@@ -194,7 +194,7 @@ function Header({
           />
         )}
       </div>
-      <div className={cn(HEAD, "hidden h-7 w-[104px] shrink-0 items-center justify-end text-ink-muted sm:flex")}>Actions</div>
+      <div className={cn(HEAD, "hidden h-7 w-[136px] shrink-0 items-center justify-end text-ink-muted sm:flex")}>Actions</div>
     </div>
   );
 }
@@ -308,24 +308,24 @@ function Panel({ risk, compact }: { risk: RegisterRisk; compact?: boolean }) {
 
 const ICON_BTN = "flex size-8 cursor-pointer items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-field hover:text-ink";
 
-/** Archive (or unarchive) straight from the register: loads the risk for its permissions, then reuses the risk page's dialog. */
-function ArchiveDialog({ id, onClose }: { id: string; onClose: () => void }) {
+/** Archive (or unarchive) or transfer straight from the register: loads the risk for its permissions, then reuses the risk page's dialog. */
+function ActionDialog({ id, kind, onClose }: { id: string; kind: "archive" | "transfer"; onClose: () => void }) {
   const { data, error } = useRiskDetail(id);
   const denied = data && !data.can.edit;
   useEffect(() => {
     if (error) toast.error(error.message);
-    else if (denied) toast.error("Only the risk’s department can archive it.");
+    else if (denied) toast.error(`Only the risk’s department can ${kind} it.`);
     if (error || denied) onClose();
   }, [error, denied, onClose]);
   if (!data || denied) return null;
-  return <RiskDialog kind={data.archived ? "unarchive" : "archive"} risk={data} onClose={onClose} onDone={onClose} />;
+  return <RiskDialog kind={kind === "transfer" ? "transfer" : data.archived ? "unarchive" : "archive"} risk={data} onClose={onClose} onDone={onClose} />;
 }
 
 /** One expandable risk row. `compact` leaves out the status and last review columns, for narrower spaces. */
 export function Row({ risk, expanded, onToggle, compact }: { risk: RegisterRisk; expanded: boolean; onToggle: () => void; compact?: boolean }) {
   // The edit page returns here, and the register reopens with the filters it had.
   const here = `${usePathname()}?${RESTORE}`;
-  const [archiving, setArchiving] = useState(false);
+  const [dialog, setDialog] = useState<"archive" | "transfer" | null>(null);
   return (
     <>
       <div
@@ -357,14 +357,15 @@ export function Row({ risk, expanded, onToggle, compact }: { risk: RegisterRisk;
             <span className={cn("items-center", COL.actions)}>
               <Link href={`/risks/${risk.id}`} aria-label={`View ${risk.code}`} title="View risk" className={ICON_BTN}><Eye className="size-4" /></Link>
               {!risk.archivedAt && <Link href={`/risks/${risk.id}/edit?from=${encodeURIComponent(here)}`} aria-label={`Edit ${risk.code}`} title="Edit risk" className={ICON_BTN}><Pencil className="size-4" /></Link>}
-              <button type="button" aria-label={`${risk.archivedAt ? "Unarchive" : "Archive"} ${risk.code}`} title={risk.archivedAt ? "Unarchive risk" : "Archive risk"} onClick={() => setArchiving(true)} className={ICON_BTN}>
+              <button type="button" aria-label={`Transfer ${risk.code}`} title="Transfer risk" onClick={() => setDialog("transfer")} className={ICON_BTN}><ArrowLeftRight className="size-4" /></button>
+              <button type="button" aria-label={`${risk.archivedAt ? "Unarchive" : "Archive"} ${risk.code}`} title={risk.archivedAt ? "Unarchive risk" : "Archive risk"} onClick={() => setDialog("archive")} className={ICON_BTN}>
                 {risk.archivedAt ? <ArchiveRestore className="size-4" /> : <Archive className="size-4" />}
               </button>
             </span>
           </>
         )}
       </div>
-      {archiving && <ArchiveDialog id={risk.id} onClose={() => setArchiving(false)} />}
+      {dialog && <ActionDialog id={risk.id} kind={dialog} onClose={() => setDialog(null)} />}
       {expanded && <Panel risk={risk} compact={compact} />}
     </>
   );
