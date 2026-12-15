@@ -111,4 +111,19 @@ router.put('/:kind', async (req, res) => {
   }
 });
 
+// DELETE /me/avatar and /me/banner — clears the image; the file stays in storage.
+router.delete('/:kind', async (req, res) => {
+  const kind = req.params.kind as keyof typeof COLUMN;
+  if (!(kind in COLUMN)) {
+    res.status(404).json({ status: 'error', data: null, message: 'Not found' });
+    return;
+  }
+  try {
+    await db('users').where({ id: req.user!.userId }).update({ [COLUMN[kind]]: null });
+    res.status(200).json({ status: 'success', data: null, message: 'Image removed' });
+  } catch (err) {
+    sendRouteError(res, err);
+  }
+});
+
 export default router;

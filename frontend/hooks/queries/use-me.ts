@@ -39,3 +39,11 @@ export const useUploadProfileImage = (kind: "avatar" | "banner") => {
     onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ["me"] }), qc.invalidateQueries({ queryKey: ["avatars"] })]),
   });
 };
+
+export const useRemoveProfileImage = (kind: "avatar" | "banner") => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api(`/me/${kind}`, { method: "DELETE" }),
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ["me"] }), qc.invalidateQueries({ queryKey: ["avatars"] })]),
+  });
+};
