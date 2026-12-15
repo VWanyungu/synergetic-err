@@ -60,6 +60,10 @@ export const setForcePasswordResetSchema = Joi.object({
   value: Joi.boolean().required(),
 });
 
+export const setUserPasswordSchema = Joi.object({
+  password: Joi.string().min(8).max(128).required(),
+});
+
 export const changePasswordSchema = Joi.object({
   currentPassword: Joi.string().required(),
   newPassword: Joi.string().min(8).required(),
