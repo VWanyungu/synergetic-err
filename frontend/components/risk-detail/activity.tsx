@@ -1,18 +1,19 @@
 "use client";
 
 import { Fragment, useRef, useState } from "react";
-import { Archive, ArrowLeftRight, ChevronDown, CircleCheck, CircleDot, FileText, History, MoreHorizontal, Pencil, RotateCcw, Tag } from "lucide-react";
+import { Archive, ArrowLeftRight, Check, ChevronDown, CircleCheck, CircleDot, FileText, History, Pencil, RotateCcw, Tag } from "lucide-react";
 import { toast } from "sonner";
 import { useOutsideClick } from "@/hooks/use-outside-click";
-import { useCommentHistory, useDescriptionHistory, useEditComment, usePatchRisk } from "@/hooks/queries/use-risk-detail";
+import { AddFilesButton, FileChips, useUploads } from "@/components/risk-detail/attachments";
+import { useCommentHistory, useDescriptionHistory, useEditComment } from "@/hooks/queries/use-risk-detail";
 import { TextareaField } from "@/components/risk-form/fields";
-import { Avatar, Modal, RoleBadge, SaveCancel, SectionLabel, Skeleton } from "@/components/risk-detail/ui";
+import { Modal, RoleBadge, SaveCancel, Skeleton } from "@/components/risk-detail/ui";
 import { Markdown } from "@/components/risk-detail/markdown";
-import { diffSentences } from "@/components/risk-detail/diff";
 import { fmtDate, RESPONSE_LABEL, STATUS_LABEL, type ActivityItem, type HistoryVersion, type RiskDetail } from "@/lib/risk-detail";
 import { riskLevel } from "@/lib/risk";
 import { api } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
+import { BELOW, clampToViewport } from "@/components/ui/sheet";
 
 const SHOWN_CHANGES = 4;
 const CARD = "rounded-md bg-subtle px-4 py-3.5";
@@ -55,7 +56,7 @@ function describe(e: ActivityItem): { icon: React.ReactNode; text: React.ReactNo
     case "closed":
       return { icon: <CircleCheck />, text: <>closed this risk{d.reason === "accept" ? <> because its response is {b("Accept")}</> : null}{on}</> };
     case "reopened":
-      return { icon: <RotateCcw />, text: <>opened this risk{on}</> };
+      return { icon: <RotateCcw />, text: <>opened this risk{d.reason === "response" ? <> because its response is no longer {b("Accept")}</> : null}{on}</> };
     case "unarchived":
       return { icon: <Archive />, text: <>unarchived this risk{on}</> };
     case "archived":
@@ -65,20 +66,15 @@ function describe(e: ActivityItem): { icon: React.ReactNode; text: React.ReactNo
   }
 }
 
-function Menu({ trigger, children }: { trigger: (open: boolean, toggle: () => void) => React.ReactNode; children: (close: () => void) => React.ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useOutsideClick(ref, () => setOpen(false));
-  return (
-    <div ref={ref} className="relative" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
-      {trigger(open, () => setOpen(!open))}
-      {open && <div className="absolute right-0 top-full z-20 mt-1.5 min-w-[200px] rounded-xl border border-line bg-surface p-1.5 shadow-[0_8px_28px_rgba(17,17,17,0.12)]">{children(() => setOpen(false))}</div>}
-    </div>
-  );
+/** What a version changed against the one before it, e.g. "edited title and description". */
+function changes(prev: HistoryVersion | undefined, v: HistoryVersion) {
+  if (!prev) return "";
+  const what = [prev.title && v.title && prev.title !== v.title && "title", prev.body !== v.body && "description"].filter(Boolean);
+  return what.length ? `edited ${what.join(" and ")}` : "";
 }
 
 /** "Edited by X ▾": every saved version of a description or comment; opening one shows what changed. */
-function HistoryMenu({ riskId, commentId, text, noun }: { riskId: string; commentId?: string; text: string; noun: string }) {
+export function HistoryMenu({ riskId, commentId, text, noun }: { riskId: string; commentId?: string; text: string; noun: string }) {
   const [open, setOpen] = useState(false);
   const [viewing, setViewing] = useState<number | null>(null);
   const ref = useRef<HTMLDivElement>(null);
@@ -97,44 +93,31 @@ function HistoryMenu({ riskId, commentId, text, noun }: { riskId: string; commen
         <ChevronDown className="size-3.5" />
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 top-full z-20 mt-10 w-[min(360px,calc(100vw-2rem))] rounded-[18px] border border-line bg-subtle p-[5px] shadow-[0_1px_3px_rgba(17,17,17,0.04),0_8px_24px_rgba(17,17,17,0.05)]">
-          <div className="flex flex-col gap-0.5 rounded-[13px] border border-line bg-surface p-1.5">
-            <p className="py-1.5 pl-2.5 text-[13px] leading-normal text-ink-muted">{q.isPending ? "Loading…" : `Edited ${Math.max(versions.length - 1, 0)} ${versions.length === 2 ? "time" : "times"}`}</p>
-            {q.isError && <p className="px-2.5 py-1.5 text-[13px] text-danger-fg">Could not load the history.</p>}
-            {newestFirst.map(({ v, i }) => (
-              <button key={v.id} type="button" role="menuitem" onClick={() => { setViewing(i); setOpen(false); }} className="flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 text-left hover:bg-subtle">
-                <Avatar name={v.editor ?? "?"} size="xs" />
-                <span className="text-[14px] font-medium leading-[1.4]">{v.editor ?? "Someone"}</span>
-                <span className="min-w-0 flex-1 text-[14px] leading-normal text-ink-muted">{i === 0 && versions.length > 1 ? `created ${fmtDate(v.createdAt)}` : fmtDate(v.createdAt)}</span>
-                {i === versions.length - 1 && versions.length > 1 && <span className="flex h-[22px] items-center rounded-full bg-brand-bg px-2 text-[11px] font-medium uppercase leading-[1.3] tracking-[0.66px] text-brand-text-muted">Latest</span>}
-              </button>
-            ))}
-          </div>
+        <div ref={clampToViewport} role="menu" className={cn(BELOW, commentId ? "right-0" : "left-0", "absolute top-full z-20 mt-2 w-max min-w-[260px] max-w-[min(360px,calc(100vw-2rem))] rounded-2xl border border-line bg-surface p-1.5 shadow-[0_4px_16px_rgba(0,0,0,0.08)]")}>
+          <p className="px-3 py-1.5 text-[13px] text-ink-muted">{q.isPending ? "Loading…" : `Edited ${Math.max(versions.length - 1, 0)} ${versions.length === 2 ? "time" : "times"}`}</p>
+          {q.isError && <p className="px-3 py-1.5 text-[13px] text-danger-fg">Could not load the history.</p>}
+          {newestFirst.map(({ v, i }) => (
+            <button key={v.id} type="button" role="menuitem" onClick={() => { setViewing(i); setOpen(false); }} className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-1.5 text-left text-[13px] hover:bg-field">
+              <span className="whitespace-nowrap font-medium">{v.editor ?? "Someone"}</span>
+              <span className="min-w-0 flex-1 truncate text-ink-muted">{[i === 0 && versions.length > 1 ? "created" : commentId ? "" : changes(versions[i - 1], v), fmtDate(v.createdAt)].filter(Boolean).join(" ")}</span>
+              {i === versions.length - 1 && versions.length > 1 && <Check className="size-4 shrink-0 text-brand" aria-label="Latest" />}
+            </button>
+          ))}
         </div>
       )}
       {shown && (
         <Modal title="Edit History" width={680} onClose={() => setViewing(null)}>
           <div className="flex items-center gap-2 px-6 py-4">
-            <Avatar name={shown.editor ?? "?"} size="xs" />
             <p className="min-w-0 flex-1 text-[14px] leading-normal text-ink-muted"><span className="font-medium text-ink">{shown.editor ?? "Someone"}</span> {prev ? `edited the ${noun}` : `wrote the ${noun}`} on {fmtDate(shown.createdAt)}</p>
             <p className="shrink-0 text-[13px] leading-normal text-ink-muted">Version {(viewing ?? 0) + 1} of {versions.length}</p>
           </div>
-          <div className="flex flex-col gap-1 px-6 pb-5">
-            {(prev ? diffSentences(prev.body, shown.body) : [{ kind: "same" as const, text: shown.body }]).map((l, i) => (
-              <p
-                key={i}
-                className={cn(
-                  "flex items-start gap-3 rounded-md py-1.5 pl-3 pr-4",
-                  l.kind === "added" && "border-l-2 border-success-fg bg-success-bg",
-                  l.kind === "removed" && "border-l-2 border-red-500 bg-danger-bg",
-                )}
-              >
-                <span aria-hidden className={cn("w-[8px] shrink-0 font-mono text-[13px] leading-normal", l.kind === "added" ? "text-success-fg" : l.kind === "removed" ? "text-red-500" : "text-ink-muted")}>
-                  {l.kind === "added" ? "+" : l.kind === "removed" ? "-" : ""}
-                </span>
-                <span className="sr-only">{l.kind === "added" ? "Added: " : l.kind === "removed" ? "Removed: " : ""}</span>
-                <span className="min-w-0 flex-1 text-[15px] leading-[1.6] text-ink">{l.text}</span>
-              </p>
+          <div className="flex flex-col gap-2 px-6 pb-5">
+            {[...(prev ? [{ kind: "removed" as const, v: prev }] : []), { kind: prev ? ("added" as const) : ("same" as const), v: shown }].map(({ kind, v }) => (
+              <div key={kind} className={cn("rounded-md px-4 py-3", kind === "added" && "bg-success-bg", kind === "removed" && "bg-danger-bg")}>
+                <span className="sr-only">{kind === "added" ? "Current version" : kind === "removed" ? "Previous version" : ""}</span>
+                {v.title && <p className="text-[15px] font-medium leading-[1.6] text-ink">{v.title}</p>}
+                <p className="whitespace-pre-wrap text-[15px] leading-[1.6] text-ink">{v.body}</p>
+              </div>
             ))}
           </div>
         </Modal>
@@ -146,51 +129,17 @@ function HistoryMenu({ riskId, commentId, text, noun }: { riskId: string; commen
 function CardHead({ name, role, what, children }: { name: string; role: string | null; what: React.ReactNode; children?: React.ReactNode }) {
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px]">
-      <Avatar name={name} size="xs" />
       <span className="font-medium">{name}</span>
+      <RoleBadge role={role} />
       <span className="text-ink-muted">{what}</span>
-      <span className="ml-auto flex items-center gap-3">
-        {children}
-        <RoleBadge role={role} />
-      </span>
+      <span className="ml-auto flex items-center gap-3">{children}</span>
     </div>
   );
 }
 
 const ItemMenu = ({ onEdit, what }: { onEdit: () => void; what: string }) => (
-  <Menu trigger={(_, toggle) => <button type="button" aria-label="More actions" onClick={toggle} className="flex size-6 cursor-pointer items-center justify-center rounded hover:bg-line"><MoreHorizontal className="size-4" /></button>}>
-    {(close) => <button type="button" onClick={() => { close(); onEdit(); }} className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-[14px] hover:bg-field"><Pencil className="size-3.5" />Edit {what}</button>}
-  </Menu>
+  <button type="button" aria-label={`Edit ${what}`} title={`Edit ${what}`} onClick={onEdit} className="flex size-6 cursor-pointer items-center justify-center rounded hover:bg-line"><Pencil className="size-4" /></button>
 );
-
-function DescriptionCard({ risk }: { risk: RiskDetail }) {
-  const [editing, setEditing] = useState(false);
-  const [text, setText] = useState(risk.description);
-  const patch = usePatchRisk(risk.id);
-  const save = () => patch.mutate({ description: text }, { onSuccess: () => { setEditing(false); toast.success("Description updated"); }, onError: (e) => toast.error(e.message) });
-  return (
-    <section aria-label="Description" className="flex flex-col gap-2">
-    <SectionLabel>Description</SectionLabel>
-    <div>
-      <CardHead name={risk.loggedBy ?? "Someone"} role={risk.loggedByRole} what={<>logged this risk on {fmtDate(risk.loggedAt)}</>}>
-        {risk.descriptionEdits > 0 && <HistoryMenu riskId={risk.id} text={`Edited by ${risk.lastEditor ?? "someone"}`} noun="description" />}
-        {risk.can.edit && <ItemMenu what="description" onEdit={() => { setText(risk.description); setEditing(true); }} />}
-      </CardHead>
-      {editing ? (
-        <div className="mt-3 flex flex-col gap-2">
-          <TextareaField label="Description" value={text} onChange={(e) => setText(e.target.value)} maxLength={5000} />
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-[13px] text-ink-muted">Your edit is saved to the history. The previous version stays viewable.</p>
-            <SaveCancel busy={patch.isPending} disabled={!text.trim() || text.trim() === risk.description} onSave={save} onCancel={() => setEditing(false)} />
-          </div>
-        </div>
-      ) : (
-        <div className="mt-3">{risk.description ? <Markdown text={risk.description} /> : <p className="text-[15px] text-ink-muted">No description yet.</p>}</div>
-      )}
-    </div>
-    </section>
-  );
-}
 
 /** Files are private: ask the API for a short-lived link, then open it. The tab opens first, on the click, so a popup blocker allows it. */
 function openAttachment(riskId: string, attachmentId: string) {
@@ -207,20 +156,23 @@ function CommentCard({ item, riskId, mine }: { item: ActivityItem; riskId: strin
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(item.body ?? "");
   const edit = useEditComment(riskId);
-  const save = () => edit.mutate({ commentId: item.id, body: text }, { onSuccess: () => { setEditing(false); toast.success("Comment updated"); }, onError: (e) => toast.error(e.message) });
+  const { files, setFiles, uploading, upload } = useUploads(riskId, item.attachments);
+  const filesChanged = files.length !== item.attachments.length || files.some((f) => !item.attachments.some((a) => a.id === f.id));
+  const save = () => edit.mutate({ commentId: item.id, body: text, attachmentIds: files.map((f) => f.id) }, { onSuccess: () => { setEditing(false); toast.success("Comment updated"); }, onError: (e) => toast.error(e.message) });
   const name = item.actor?.name ?? "Someone";
   return (
     <div className={CARD}>
       <CardHead name={name} role={item.actor?.role ?? null} what={<>commented on {fmtDate(item.createdAt)}</>}>
         {item.edited && <HistoryMenu riskId={riskId} commentId={item.id} text={`Edited by ${name}`} noun="comment" />}
-        {mine && !editing && <ItemMenu what="comment" onEdit={() => { setText(item.body ?? ""); setEditing(true); }} />}
+        {mine && !editing && <ItemMenu what="comment" onEdit={() => { setText(item.body ?? ""); setFiles(item.attachments); setEditing(true); }} />}
       </CardHead>
       {editing ? (
-        <div className="mt-3 flex flex-col gap-2">
-          <TextareaField label="Edit comment" value={text} onChange={(e) => setText(e.target.value)} maxLength={10000} />
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-[13px] text-ink-muted">Your edit is saved to the history. The previous version stays viewable.</p>
-            <SaveCancel busy={edit.isPending} disabled={!text.trim() || text.trim() === item.body} onSave={save} onCancel={() => setEditing(false)} />
+        <div className="mt-3 flex flex-col gap-2" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); upload(e.dataTransfer.files); }}>
+          <TextareaField label="Edit comment" value={text} onChange={(e) => setText(e.target.value)} onPaste={(e) => e.clipboardData.files.length && (e.preventDefault(), upload(e.clipboardData.files))} maxLength={10000} />
+          <FileChips files={files} setFiles={setFiles} uploading={uploading} />
+          <AddFilesButton upload={upload} className="flex w-fit cursor-pointer items-center gap-2 text-left text-[13px] text-ink-muted hover:text-ink" />
+          <div className="flex items-center justify-end gap-3">
+            <SaveCancel busy={edit.isPending} disabled={!text.trim() || uploading > 0 || (text.trim() === item.body && !filesChanged)} onSave={save} onCancel={() => setEditing(false)} />
           </div>
         </div>
       ) : (
@@ -251,7 +203,6 @@ function Event({ item }: { item: ActivityItem }) {
   return (
     <div className="relative flex items-center gap-3 py-1 text-[14px] leading-normal text-ink-muted">
       <span className="relative flex size-8 shrink-0 items-center justify-center rounded-full border border-line bg-brand-bg text-ink [&_svg]:size-3.5">{icon}</span>
-      <Avatar name={name} size="xs" />
       <p><strong className="font-medium text-ink">{name}</strong> {text}</p>
     </div>
   );
@@ -318,7 +269,6 @@ function ActivitySection({ risk, items, loading, userId }: { risk: RiskDetail; i
 export function Activity({ risk, items, loading, userId }: { risk: RiskDetail; items: ActivityItem[] | undefined; loading: boolean; userId: string | null }) {
   return (
     <div className="flex min-w-0 flex-col gap-6">
-      <DescriptionCard risk={risk} />
       <ActivitySection risk={risk} items={items} loading={loading} userId={userId} />
     </div>
   );

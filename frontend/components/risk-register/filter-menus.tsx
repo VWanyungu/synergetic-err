@@ -159,22 +159,22 @@ export function DateMenu({
 }
 
 /** Same pill as the other filter dropdowns; picking a year and month loads the register from that month's snapshot. */
-export function DateFilter({ month, onApply, label = "Date", empty = "Any time" }: { month: string; onApply: (month: string) => void; label?: string; empty?: string }) {
+export function DateFilter({ month, onApply, label = "Date", empty = "Any time", fullWidth }: { month: string; onApply: (month: string) => void; label?: string; empty?: string; fullWidth?: boolean }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useOutsideClick(ref, () => setOpen(false));
 
   return (
-    <div ref={ref} className="relative w-max" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
+    <div ref={ref} className={cn("relative", fullWidth ? "w-full" : "w-max")} onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
       <button
         type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="flex w-max cursor-pointer items-center gap-2 rounded-full border border-line-input bg-surface py-1.5 pl-3 pr-2 text-[13px] sm:gap-3 sm:pl-4 sm:pr-3"
+        className={cn("flex cursor-pointer items-center gap-2 rounded-full border border-line-input bg-surface py-1.5 pl-3 pr-2 text-[13px] sm:gap-3 sm:pl-4 sm:pr-3", fullWidth ? "w-full" : "w-max")}
       >
         <span className="border-r border-line-input pr-2 text-ink-muted sm:pr-3">{label}</span>
-        <span className="whitespace-nowrap font-medium leading-[1.4]">{month ? monthLabel(month) : empty}</span>
+        <span className={cn("whitespace-nowrap font-medium leading-[1.4]", fullWidth && "flex-1 text-left")}>{month ? monthLabel(month) : empty}</span>
         <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} />
       </button>
       {open && (

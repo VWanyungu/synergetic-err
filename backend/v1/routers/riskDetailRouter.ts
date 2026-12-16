@@ -11,7 +11,7 @@ import { CATEGORIES_KEY } from './risksRouter.js';
 
 const router = express.Router();
 
-class HttpError extends Error {
+export class HttpError extends Error {
   constructor(public status: number, message: string) {
     super(message);
   }
@@ -44,8 +44,8 @@ function check<T>(schema: Joi.Schema, value: unknown): T {
 const roleLabel = (roles: string[]) =>
   roles.includes('Risk Officer') ? 'Risk Officer' : roles.includes('Department Lead') ? 'Department Lead' : roles.includes('Risk Champion') ? 'Risk Champion' : roles.includes('Division Lead') ? 'Division Lead' : roles.includes('Admin') ? 'Admin' : null;
 
-type Viewer = { id: string; roles: string[]; departmentIds: string[] };
-async function viewer(req: express.Request): Promise<Viewer> {
+export type Viewer = { id: string; roles: string[]; departmentIds: string[] };
+export async function viewer(req: express.Request): Promise<Viewer> {
   const id = req.user!.userId;
   const grants: { role: string; department_id: string | null }[] = await db('roles').where({ user_id: id }).whereNull('revoked_at').select('role', 'department_id');
   const departmentIds = grants.filter((g) => DEPARTMENT_ROLES.includes(g.role) && g.department_id).map((g) => g.department_id!);
@@ -54,10 +54,10 @@ async function viewer(req: express.Request): Promise<Viewer> {
 
 // Edit, transfer, close and archive share one rule (FR-SCORE-003): Admin and Risk Officer anywhere,
 // a Risk Champion or Department Lead only in their own department. A transferred risk therefore turns read-only for its old department.
-const canEdit = (v: Viewer, departmentId: string) =>
+export const canEdit = (v: Viewer, departmentId: string) =>
   v.roles.includes('Admin') || v.roles.includes('Risk Officer') || (v.departmentIds.includes(departmentId));
 
-async function loadRisk(id: string) {
+export async function loadRisk(id: string) {
   const risk = await db('risks').where({ id }).first();
   if (!risk) throw new HttpError(404, 'Risk not found');
   return risk as { id: string; code: string; title: string; description: string | null; category: string; department_id: string; owner_id: string | null; likelihood: number; impact: number; rating: number; status: string; risk_response: string; next_review_date: string | null; archived_at: Date | null };
@@ -72,7 +72,7 @@ async function editable(req: express.Request) {
 const log = (t: Knex | Knex.Transaction, riskId: string, actorId: string, type: string, data: object = {}, body: string | null = null) =>
   t('risk_activity').insert({ risk_id: riskId, actor_id: actorId, type, data: JSON.stringify(data), body });
 
-const fullName = (u?: { first_name: string; last_name: string } | null) => (u ? `${u.first_name} ${u.last_name}`.trim() : null);
+const fullName = (u?: { first_name: string; last_name: string } | null) => (u?.first_name ? `${u.first_name} ${u.last_name}`.trim() : null);
 const nameOf = async (t: Knex | Knex.Transaction, id: string | null) => (id ? fullName(await t('users').where({ id }).first('first_name', 'last_name')) : null);
 const monthOf = (d = new Date()) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-01`;
 
@@ -194,8 +194,8 @@ router.get('/:id/description-history', async (req, res) => {
       .leftJoin('users as u', 'u.id', 'v.edited_by')
       .where('v.risk_id', id)
       .orderBy('v.created_at')
-      .select('v.id', 'v.body', 'v.created_at', 'u.first_name', 'u.last_name');
-    ok(res, rows.map((r) => ({ id: r.id, body: r.body, createdAt: r.created_at, editor: fullName(r) })), 'History retrieved successfully');
+      .select('v.id', 'v.title', 'v.body', 'v.created_at', 'u.first_name', 'u.last_name');
+    ok(res, rows.map((r) => ({ id: r.id, title: r.title, body: r.body, createdAt: r.created_at, editor: fullName(r) })), 'History retrieved successfully');
   } catch (err) {
     fail(res, err);
   }
@@ -222,7 +222,7 @@ router.get('/:id/comments/:cid/history', async (req, res) => {
 
 const patchSchema = Joi.object({
   title: Joi.string().trim().min(1).max(255),
-  description: Joi.string().trim().min(1).max(5000),
+  description: Joi.string().trim().allow('').max(5000),
   category: Joi.string().trim().min(1).max(100),
   riskResponse: Joi.string().valid('mitigate', 'accept', 'transfer', 'avoid'),
   impact: Joi.number().integer().min(1).max(5),
@@ -232,75 +232,93 @@ const patchSchema = Joi.object({
   divisionIds: Joi.array().items(Joi.string().uuid()).unique(),
 }).min(1);
 
+type RiskEdit = Record<string, unknown> & { divisionIds?: string[]; nextReviewDate?: Date | null; ownerId?: string | null };
+const logActivity = log;
+
+/** Applies an edit to one risk inside the caller's transaction: activity log, description versions, rating snapshot and status rules included. Shared by the single edit and the bulk upload. */
+export async function applyRiskEdit(t: Knex.Transaction, risk: Awaited<ReturnType<typeof loadRisk>>, actorId: string, b: RiskEdit, source?: string) {
+  const v = { id: actorId };
+  const log: typeof logActivity = (tx, riskId, actor, type, data = {}, text = null) => logActivity(tx, riskId, actor, type, source ? { ...data, source } : data, text);
+  const set: Record<string, unknown> = { updated_at: t.fn.now() };
+  const same = (k: keyof typeof risk, val: unknown) => risk[k] === val;
+  if (b.title !== undefined && !same('title', b.title)) {
+    set.title = b.title;
+    await log(t, risk.id, v.id, 'title_changed', { from: risk.title, to: b.title });
+  }
+  if (b.category !== undefined && !same('category', b.category)) {
+    set.category = b.category;
+    await log(t, risk.id, v.id, 'category_changed', { from: risk.category, to: b.category });
+  }
+  if (b.riskResponse !== undefined && !same('risk_response', b.riskResponse)) {
+    set.risk_response = b.riskResponse;
+    await log(t, risk.id, v.id, 'response_changed', { from: risk.risk_response, to: b.riskResponse });
+    // Active/inactive follows the response: Accept stands the risk down, any other response brings it back.
+    if (b.riskResponse === 'accept' && risk.status !== 'closed') {
+      set.status = 'closed';
+      await log(t, risk.id, v.id, 'closed', { reason: 'accept' });
+    } else if (b.riskResponse !== 'accept' && risk.status === 'closed') {
+      set.status = 'open';
+      await log(t, risk.id, v.id, 'reopened', { reason: 'response' });
+    }
+  }
+  if (b.description !== undefined && !same('description', b.description)) {
+    set.description = b.description;
+    await log(t, risk.id, v.id, 'description_edited');
+  }
+  // One version per save, holding both fields. A risk with no versions yet (imported) gets its current state recorded first.
+  if (set.title !== undefined || set.description !== undefined) {
+    if (!(await t('risk_description_versions').where({ risk_id: risk.id }).first('id'))) {
+      const born = await t('risks').where({ id: risk.id }).first('created_by', 'created_at');
+      await t('risk_description_versions').insert({ risk_id: risk.id, title: risk.title, body: risk.description ?? '', edited_by: born?.created_by ?? null, created_at: born?.created_at });
+    }
+    await t('risk_description_versions').insert({ risk_id: risk.id, title: (set.title as string) ?? risk.title, body: (set.description as string) ?? risk.description ?? '', edited_by: v.id });
+  }
+  if (b.ownerId !== undefined && b.ownerId !== risk.owner_id) {
+    if (b.ownerId && !(await t('users').where({ id: b.ownerId }).first('id'))) throw new HttpError(400, 'Unknown owner');
+    set.owner_id = b.ownerId;
+    await log(t, risk.id, v.id, 'owner_changed', { from: await nameOf(t, risk.owner_id), to: await nameOf(t, b.ownerId) });
+  }
+  if (b.nextReviewDate !== undefined) {
+    const to = b.nextReviewDate ? new Date(b.nextReviewDate).toISOString().slice(0, 10) : null;
+    if (to !== (risk.next_review_date ? new Date(risk.next_review_date).toISOString().slice(0, 10) : null)) {
+      set.next_review_date = to;
+      await log(t, risk.id, v.id, 'next_review_changed', { to });
+    }
+  }
+  const scores: ['likelihood' | 'impact', number | undefined][] = [['likelihood', b.likelihood as number | undefined], ['impact', b.impact as number | undefined]];
+  let rating = risk.rating;
+  const changed = scores.filter(([k, to]) => to !== undefined && to !== risk[k]);
+  if (changed.length) {
+    for (const [k, to] of changed) set[k] = to;
+    rating = ((set.likelihood as number) ?? risk.likelihood) * ((set.impact as number) ?? risk.impact);
+    for (const [k, to] of changed) await log(t, risk.id, v.id, 'rating_changed', { field: k, from: risk[k], to, rating });
+    await t.raw(
+      `insert into risk_rating_snapshots (risk_id, month, rating) values (?, ?, ?) on conflict (risk_id, month) do update set rating = excluded.rating`,
+      [risk.id, monthOf(), rating],
+    );
+  }
+  if (b.divisionIds) {
+    const next = b.divisionIds;
+    const current: string[] = await t('risk_divisions').where({ risk_id: risk.id }).pluck('division_id');
+    const names = Object.fromEntries((await t('divisions').select('id', 'name')).map((d) => [d.id, d.name]));
+    if (next.some((d) => !names[d])) throw new HttpError(400, 'Unknown division');
+    for (const d of next.filter((d) => !current.includes(d))) {
+      await t('risk_divisions').insert({ risk_id: risk.id, division_id: d });
+      await log(t, risk.id, v.id, 'division_added', { name: names[d] });
+    }
+    for (const d of current.filter((d) => !next.includes(d))) {
+      await t('risk_divisions').where({ risk_id: risk.id, division_id: d }).del();
+      await log(t, risk.id, v.id, 'division_removed', { name: names[d] });
+    }
+  }
+  await t('risks').where({ id: risk.id }).update(set);
+}
+
 router.patch('/:id', async (req, res) => {
   try {
     const { risk, v } = await editable(req);
-    const b = check<Record<string, unknown> & { divisionIds?: string[]; nextReviewDate?: Date | null; ownerId?: string | null }>(patchSchema, req.body);
-    await db.transaction(async (t) => {
-      const set: Record<string, unknown> = { updated_at: t.fn.now() };
-      const same = (k: keyof typeof risk, val: unknown) => risk[k] === val;
-      if (b.title !== undefined && !same('title', b.title)) {
-        set.title = b.title;
-        await log(t, risk.id, v.id, 'title_changed', { from: risk.title, to: b.title });
-      }
-      if (b.category !== undefined && !same('category', b.category)) {
-        set.category = b.category;
-        await log(t, risk.id, v.id, 'category_changed', { from: risk.category, to: b.category });
-      }
-      if (b.riskResponse !== undefined && !same('risk_response', b.riskResponse)) {
-        set.risk_response = b.riskResponse;
-        await log(t, risk.id, v.id, 'response_changed', { from: risk.risk_response, to: b.riskResponse });
-        // Accepting a risk means no further action: it stands down (goes inactive) with it. Reinstating is a separate, deliberate step.
-        if (b.riskResponse === 'accept' && risk.status !== 'closed') {
-          set.status = 'closed';
-          await log(t, risk.id, v.id, 'closed', { reason: 'accept' });
-        }
-      }
-      if (b.description !== undefined && !same('description', b.description)) {
-        set.description = b.description;
-        await t('risk_description_versions').insert({ risk_id: risk.id, body: b.description, edited_by: v.id });
-        await log(t, risk.id, v.id, 'description_edited');
-      }
-      if (b.ownerId !== undefined && b.ownerId !== risk.owner_id) {
-        if (b.ownerId && !(await t('users').where({ id: b.ownerId }).first('id'))) throw new HttpError(400, 'Unknown owner');
-        set.owner_id = b.ownerId;
-        await log(t, risk.id, v.id, 'owner_changed', { from: await nameOf(t, risk.owner_id), to: await nameOf(t, b.ownerId) });
-      }
-      if (b.nextReviewDate !== undefined) {
-        const to = b.nextReviewDate ? new Date(b.nextReviewDate).toISOString().slice(0, 10) : null;
-        if (to !== (risk.next_review_date ? new Date(risk.next_review_date).toISOString().slice(0, 10) : null)) {
-          set.next_review_date = to;
-          await log(t, risk.id, v.id, 'next_review_changed', { to });
-        }
-      }
-      const scores: ['likelihood' | 'impact', number | undefined][] = [['likelihood', b.likelihood as number | undefined], ['impact', b.impact as number | undefined]];
-      let rating = risk.rating;
-      const changed = scores.filter(([k, to]) => to !== undefined && to !== risk[k]);
-      if (changed.length) {
-        for (const [k, to] of changed) set[k] = to;
-        rating = ((set.likelihood as number) ?? risk.likelihood) * ((set.impact as number) ?? risk.impact);
-        for (const [k, to] of changed) await log(t, risk.id, v.id, 'rating_changed', { field: k, from: risk[k], to, rating });
-        await t.raw(
-          `insert into risk_rating_snapshots (risk_id, month, rating) values (?, ?, ?) on conflict (risk_id, month) do update set rating = excluded.rating`,
-          [risk.id, monthOf(), rating],
-        );
-      }
-      if (b.divisionIds) {
-        const next = b.divisionIds;
-        const current: string[] = await t('risk_divisions').where({ risk_id: risk.id }).pluck('division_id');
-        const names = Object.fromEntries((await t('divisions').select('id', 'name')).map((d) => [d.id, d.name]));
-        if (next.some((d) => !names[d])) throw new HttpError(400, 'Unknown division');
-        for (const d of next.filter((d) => !current.includes(d))) {
-          await t('risk_divisions').insert({ risk_id: risk.id, division_id: d });
-          await log(t, risk.id, v.id, 'division_added', { name: names[d] });
-        }
-        for (const d of current.filter((d) => !next.includes(d))) {
-          await t('risk_divisions').where({ risk_id: risk.id, division_id: d }).del();
-          await log(t, risk.id, v.id, 'division_removed', { name: names[d] });
-        }
-      }
-      await t('risks').where({ id: risk.id }).update(set);
-    });
+    const b = check<RiskEdit>(patchSchema, req.body);
+    await db.transaction((t) => applyRiskEdit(t, risk, v.id, b));
     if (b.category !== undefined) await Cache.del(CATEGORIES_KEY);
     ok(res, null, 'Risk updated successfully');
   } catch (err) {
@@ -308,12 +326,16 @@ router.patch('/:id', async (req, res) => {
   }
 });
 
+const markReviewed = async (t: Knex.Transaction, riskId: string, actorId: string) => {
+  await t('risks').where({ id: riskId }).update({ last_reviewed_at: t.fn.now(), updated_at: t.fn.now() });
+  await log(t, riskId, actorId, 'reviewed');
+};
+
 router.post('/:id/review', async (req, res) => {
   try {
     const { risk, v } = await editable(req);
     await db.transaction(async (t) => {
-      await t('risks').where({ id: risk.id }).update({ last_reviewed_at: t.fn.now(), updated_at: t.fn.now() });
-      await log(t, risk.id, v.id, 'reviewed');
+      await markReviewed(t, risk.id, v.id);
     });
     ok(res, null, 'Marked as reviewed');
   } catch (err) {
@@ -334,7 +356,7 @@ const lifecycle = (path: string, type: string, apply: (r: Record<string, unknown
       fail(res, err);
     }
   });
-// Closing a risk means it is accepted as it stands: inactive, with the response set to Accept. Opening it leaves the response alone.
+// Closing a risk means it is accepted as it stands: inactive, with the response set to Accept.
 router.post('/:id/close', async (req, res) => {
   try {
     const { risk, v } = await editable(req);
@@ -348,7 +370,8 @@ router.post('/:id/close', async (req, res) => {
     fail(res, err);
   }
 });
-lifecycle('reopen', 'reopened', () => ({ status: 'open' }), 'Risk opened');
+// An active risk can't be Accept, so reopening moves the response back to Mitigate.
+lifecycle('reopen', 'reopened', () => ({ status: 'open', risk_response: 'mitigate' }), 'Risk opened');
 // Archiving: an Admin or Risk Officer archives outright; a Risk Champion sends a request that Risk Officers decide (see /notifications).
 router.post('/:id/archive', async (req, res) => {
   try {
@@ -410,7 +433,7 @@ router.post('/:id/transfer', async (req, res) => {
 router.post('/:id/comments', async (req, res) => {
   try {
     const id = check<string>(uuid, req.params.id);
-    await loadRisk(id);
+    const [risk, v] = await Promise.all([loadRisk(id), viewer(req)]);
     const b = check<{ body: string; attachmentIds: string[] }>(
       Joi.object({ body: Joi.string().trim().min(1).max(10000).required(), attachmentIds: Joi.array().items(Joi.string().uuid()).max(10).default([]) }),
       req.body,
@@ -419,6 +442,8 @@ router.post('/:id/comments', async (req, res) => {
       const [a] = await t('risk_activity').insert({ risk_id: id, actor_id: req.user!.userId, type: 'comment', body: b.body }).returning('id');
       if (b.attachmentIds.length)
         await t('risk_attachments').where({ risk_id: id, uploaded_by: req.user!.userId }).whereNull('activity_id').whereIn('id', b.attachmentIds).update({ activity_id: a.id });
+      // A comment from the risk's own department counts as a review, the same as pressing Review.
+      if (canEdit(v, risk.department_id)) await markReviewed(t, id, req.user!.userId);
       return a;
     });
     ok(res, { id: row.id }, 'Comment added', 201);
@@ -431,15 +456,26 @@ router.patch('/:id/comments/:cid', async (req, res) => {
   try {
     const id = check<string>(uuid, req.params.id);
     const cid = check<string>(uuid, req.params.cid);
-    const { body } = check<{ body: string }>(Joi.object({ body: Joi.string().trim().min(1).max(10000).required() }), req.body);
+    const { body, attachmentIds } = check<{ body: string; attachmentIds?: string[] }>(
+      Joi.object({ body: Joi.string().trim().min(1).max(10000).required(), attachmentIds: Joi.array().items(Joi.string().uuid()).max(10) }),
+      req.body,
+    );
     const c = await db('risk_activity').where({ id: cid, risk_id: id, type: 'comment' }).first();
     if (!c) throw new HttpError(404, 'Comment not found');
     if (c.actor_id !== req.user!.userId) throw new HttpError(403, 'You can only edit your own comments.');
-    if (c.body !== body)
-      await db.transaction(async (t) => {
+    await db.transaction(async (t) => {
+      if (c.body !== body) {
         await t('risk_comment_versions').insert({ activity_id: cid, body: c.body, edited_by: c.actor_id, created_at: c.edited_at ?? c.created_at });
         await t('risk_activity').where({ id: cid }).update({ body, edited_at: t.fn.now() });
-      });
+      }
+      // attachmentIds is the full set the comment should end with: drop the rest, attach the author's fresh uploads.
+      // shortcut: dropped files lose their row but stay in storage; add a storage delete if cleanup matters.
+      if (attachmentIds) {
+        await t('risk_attachments').where({ risk_id: id, activity_id: cid }).whereNotIn('id', attachmentIds).del();
+        if (attachmentIds.length)
+          await t('risk_attachments').where({ risk_id: id, uploaded_by: req.user!.userId }).whereNull('activity_id').whereIn('id', attachmentIds).update({ activity_id: cid });
+      }
+    });
     ok(res, null, 'Comment updated');
   } catch (err) {
     fail(res, err);
@@ -506,15 +542,25 @@ const toRow = (b: Record<string, unknown>) => ({
   ...(b.status !== undefined && { status: b.status }),
 });
 
+/** Saves an edit to one mitigation plan inside the caller's transaction and logs a status change. Shared by the single edit and the bulk upload. */
+export async function applyPlanEdit(t: Knex.Transaction, plan: { id: string; risk_id: string; title: string; status: string }, actorId: string, b: Record<string, unknown>, source?: string) {
+  await t('mitigation_actions').where({ id: plan.id }).update({ ...toRow(b), updated_at: t.fn.now() });
+  if (b.status !== undefined && b.status !== plan.status)
+    await log(t, plan.risk_id, actorId, 'mitigation_status', { plan: b.title ?? plan.title, from: plan.status, to: b.status, ...(source && { source }) });
+}
+
+/** Inserts a mitigation plan inside the caller's transaction and logs it. Shared by the single create and the bulk upload. */
+export async function applyPlanAdd(t: Knex.Transaction, riskId: string, actorId: string, b: Record<string, unknown>, source?: string) {
+  const [a] = await t('mitigation_actions').insert({ risk_id: riskId, status: 'not_started', ...toRow(b) }).returning('id');
+  await log(t, riskId, actorId, 'mitigation_added', { plan: b.title, ...(source && { source }) });
+  return a as { id: string };
+}
+
 router.post('/:id/actions', async (req, res) => {
   try {
     const { risk, v } = await editable(req);
     const b = check<Record<string, unknown>>(planSchema.fork(['title'], (s) => s.required()), req.body);
-    const row = await db.transaction(async (t) => {
-      const [a] = await t('mitigation_actions').insert({ risk_id: risk.id, status: 'not_started', ...toRow(b) }).returning('id');
-      await log(t, risk.id, v.id, 'mitigation_added', { plan: b.title });
-      return a;
-    });
+    const row = await db.transaction((t) => applyPlanAdd(t, risk.id, v.id, b));
     ok(res, { id: row.id }, 'Mitigation plan added', 201);
   } catch (err) {
     fail(res, err);
@@ -528,10 +574,7 @@ router.patch('/:id/actions/:aid', async (req, res) => {
     const b = check<Record<string, unknown>>(planSchema.min(1), req.body);
     const plan = await db('mitigation_actions').where({ id: aid, risk_id: risk.id }).first();
     if (!plan) throw new HttpError(404, 'Mitigation plan not found');
-    await db.transaction(async (t) => {
-      await t('mitigation_actions').where({ id: aid }).update({ ...toRow(b), updated_at: t.fn.now() });
-      if (b.status !== undefined && b.status !== plan.status) await log(t, risk.id, v.id, 'mitigation_status', { plan: b.title ?? plan.title, from: plan.status, to: b.status });
-    });
+    await db.transaction((t) => applyPlanEdit(t, plan, v.id, b));
     ok(res, null, 'Mitigation plan updated');
   } catch (err) {
     fail(res, err);
@@ -574,6 +617,10 @@ router.get('/:id/analytics', async (req, res) => {
       const months = Math.max((Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7)), 1);
       return { count: hit.length, months, from, to };
     };
+    // Edits within one month overwrite that month's snapshot, so also count the saves that changed the rating (one per transaction).
+    const saves = db('risk_activity').where({ risk_id: id, type: 'rating_changed' }).countDistinct('created_at as n');
+    if (range === 'year') saves.where('created_at', '>=', `${thisYear}-01-01`);
+    const logged = Number(((await saves.first()) as { n: string | number } | undefined)?.n ?? 0);
     const max = Math.max(...shown.map((p) => p.rating));
     const min = Math.min(...shown.map((p) => p.rating));
     ok(
@@ -585,7 +632,7 @@ router.get('/:id/analytics', async (req, res) => {
         first: shown[0] ?? null,
         highest: shown.length ? { value: max, ...span((p) => p.rating === max)! } : null,
         lowest: shown.length ? { value: min, ...span((p) => p.rating === min)! } : null,
-        changes: shown.filter((p, i) => i > 0 && p.rating !== shown[i - 1]!.rating).length,
+        changes: Math.max(logged, shown.filter((p, i) => i > 0 && p.rating !== shown[i - 1]!.rating).length),
         atHigh: span((p) => p.rating >= 15),
       },
       'Analytics retrieved successfully',

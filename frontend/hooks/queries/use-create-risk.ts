@@ -4,6 +4,8 @@ import { api } from "@/lib/api-client";
 export interface FormOptions {
   categories: string[];
   owners: { id: string; name: string }[];
+  /** Every division, unscoped: the picker for a risk's affected divisions, whatever the user's access. */
+  divisions: { id: string; name: string }[];
   currentUserId: string | null;
   /** Set for a Risk Champion: the only department they can log risks in. */
   scopedDepartmentIds: string[] | null;

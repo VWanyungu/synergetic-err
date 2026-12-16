@@ -4,9 +4,12 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeftRight, ChevronRight, CircleCheck, CircleDashed, Archive, Pencil } from "lucide-react";
 import { toast } from "sonner";
-import { TextField } from "@/components/risk-form/fields";
+import { TextareaField, TextField } from "@/components/risk-form/fields";
+import { HistoryMenu } from "@/components/risk-detail/activity";
+import { Markdown } from "@/components/risk-detail/markdown";
 import { SaveCancel } from "@/components/risk-detail/ui";
 import { useOutsideClick } from "@/hooks/use-outside-click";
+import { useRegisterHref } from "@/hooks/use-register-return";
 import { usePatchRisk } from "@/hooks/queries/use-risk-detail";
 import { fmtDate, type RiskDetail } from "@/lib/risk-detail";
 import { cn } from "@/lib/utils";
@@ -66,16 +69,21 @@ function TransferHistory({ risk }: { risk: RiskDetail }) {
 }
 
 export function RiskHeader({ risk, tab, onTab, banner }: { risk: RiskDetail; tab: Tab; onTab: (t: Tab) => void; /** Shown between the breadcrumb and the title. */ banner?: React.ReactNode }) {
+  const registerHref = useRegisterHref();
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(risk.title);
+  const [description, setDescription] = useState(risk.description);
   const patch = usePatchRisk(risk.id);
-  const save = () => patch.mutate({ title }, { onSuccess: () => { setEditing(false); toast.success("Title updated"); }, onError: (e) => toast.error(e.message) });
+  const titleChanged = title.trim() !== risk.title;
+  const descChanged = description.trim() !== risk.description;
+  const canSave = !!title.trim() && (titleChanged || descChanged) && (!descChanged || !!description.trim());
+  const save = () => patch.mutate({ ...(titleChanged && { title }), ...(descChanged && { description }) }, { onSuccess: () => { setEditing(false); toast.success("Risk updated"); }, onError: (e) => toast.error(e.message) });
   const tabs: [Tab, string, number?][] = [["overview", "Overview"], ["plans", "Mitigation plans", risk.planCount], ["analytics", "Analytics"]];
 
   return (
     <header className="flex flex-col gap-3">
       <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[14px] leading-normal">
-        <Link href="/risks" className="text-brand hover:underline">Risk Register</Link>
+        <Link href={registerHref} className="text-brand hover:underline">Risk Register</Link>
         <ChevronRight className="size-3 text-ink-muted" aria-hidden />
         <span className="text-ink-muted">{risk.code}</span>
       </nav>
@@ -83,26 +91,40 @@ export function RiskHeader({ risk, tab, onTab, banner }: { risk: RiskDetail; tab
       {banner}
 
       {editing ? (
-        <TextField label="Title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={255} autoFocus onKeyDown={(e) => e.key === "Enter" && title.trim() && title.trim() !== risk.title && save()} />
+        <div className="flex flex-col gap-3">
+          <TextField label="Title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={255} autoFocus onKeyDown={(e) => e.key === "Enter" && canSave && save()} />
+          <div className="flex flex-col gap-2">
+            <TextareaField label="Description" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={5000} />
+            <div className="sticky bottom-3 z-10 flex justify-end sm:hidden"><SaveCancel busy={patch.isPending} disabled={!canSave} onSave={save} onCancel={() => setEditing(false)} /></div>
+          </div>
+        </div>
       ) : (
         <h1 className="flex flex-wrap items-baseline gap-x-3 text-[26px] sm:text-[32px] font-semibold leading-[1.15] tracking-[-0.96px]">
-          <span className="[overflow-wrap:anywhere]">{risk.title}</span>
+          <span className="w-full [overflow-wrap:anywhere] sm:w-auto">{risk.title}</span>
           <span className="font-light text-ink-muted/70">{risk.code}</span>
           {risk.can.edit && (
-            <button type="button" aria-label="Edit title" onClick={() => { setTitle(risk.title); setEditing(true); }} className="cursor-pointer self-center text-ink-muted hover:text-ink"><Pencil className="size-[18px]" /></button>
+            <button type="button" aria-label="Edit title" onClick={() => { setTitle(risk.title); setDescription(risk.description); setEditing(true); }} className="cursor-pointer self-center text-ink-muted hover:text-ink"><Pencil className="size-[18px]" /></button>
           )}
         </h1>
+      )}
+
+      {!editing && (
+        <div className="flex flex-col gap-1">
+          {risk.description ? <Markdown text={risk.description} /> : <p className="text-[15px] text-ink-muted">No description yet.</p>}
+        </div>
       )}
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <Pill risk={risk} />
         {risk.transfer && <TransferHistory risk={risk} />}
-        <p className="min-w-0 flex-1 text-[14px] leading-normal text-ink-muted">
-          <span className="font-medium text-ink">{risk.loggedBy ?? "Someone"}</span> logged this risk on {fmtDate(risk.loggedAt)}
-          <span aria-hidden> · </span>
-          {risk.commentCount} {risk.commentCount === 1 ? "comment" : "comments"}
-        </p>
-        {editing && <SaveCancel busy={patch.isPending} disabled={!title.trim() || title.trim() === risk.title} onSave={save} onCancel={() => setEditing(false)} />}
+        {risk.descriptionEdits > 0 ? (
+          <div className="w-full min-w-0 max-sm:order-first sm:w-auto sm:flex-1"><HistoryMenu riskId={risk.id} text={`Edited by ${risk.lastEditor ?? "someone"}`} noun="risk" /></div>
+        ) : (
+          <p className="w-full min-w-0 max-sm:order-first text-[14px] sm:w-auto sm:flex-1 leading-normal text-ink-muted">
+            <span className="font-medium text-ink">{risk.loggedBy ?? "Someone"}</span> logged this risk on {fmtDate(risk.loggedAt)}
+          </p>
+        )}
+        {editing && <div className="max-sm:hidden"><SaveCancel busy={patch.isPending} disabled={!canSave} onSave={save} onCancel={() => setEditing(false)} /></div>}
       </div>
 
       <div role="tablist" className="mt-3 flex gap-5 overflow-x-auto border-b border-line [scrollbar-width:none] sm:gap-7 [&::-webkit-scrollbar]:hidden">

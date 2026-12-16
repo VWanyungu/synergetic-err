@@ -28,6 +28,7 @@ export interface UserRow {
 
 export interface UserFilters {
   page: number;
+  perPage: number;
   search: string;
   role: string;
   status: string;
@@ -40,7 +41,7 @@ interface UserList {
 }
 
 export const useUsers = (f: UserFilters) => {
-  const p = new URLSearchParams({ type: "multiple", page: String(f.page), limit: String(USERS_PER_PAGE) });
+  const p = new URLSearchParams({ type: "multiple", page: String(f.page), limit: String(f.perPage) });
   if (f.search) p.set("search", f.search);
   if (f.role) p.set("globalRole", f.role);
   if (f.status) p.set("status", f.status);
@@ -72,5 +73,6 @@ function useUserWrite<V>(send: (v: V) => Promise<unknown>) {
 export const useUpdateUser = (id: string) => useUserWrite((body: UserUpdate) => api(`/users/${id}`, { method: "PUT", body }));
 export const useSetUserStatus = (id: string) => useUserWrite((status: "active" | "deactivated") => api(`/users/${id}/status`, { method: "PATCH", body: { status } }));
 export const useSetForcePasswordReset = (id: string) => useUserWrite((value: boolean) => api(`/users/${id}/force-password-reset`, { method: "PATCH", body: { value } }));
+export const useSetUserPassword = (id: string) => useUserWrite((password: string) => api(`/users/${id}/password`, { method: "PUT", body: { password } }));
 export const useRemoveSessions = (id: string) => useUserWrite(() => api(`/users/${id}/invalidate-sessions`, { method: "POST", body: {} }));
 export const useCreateUser = () => useUserWrite((body: NewUser) => api("/users", { method: "POST", body }));

@@ -1,4 +1,4 @@
-import { Check, Minus, Plus, X } from "lucide-react";
+import { Minus, Plus, X } from "lucide-react";
 import { riskLevel, LEVEL_TEXT } from "@/lib/risk";
 
 // Geometry read off the Figma gauge (240 × 190): three 16px round-capped arcs on one circle, with gaps between them.
@@ -30,20 +30,19 @@ function Stepper({ label, value, onChange }: { label: string; value: number; onC
   );
 }
 
-/** Rating gauge out of 25. Optionally edits impact and likelihood in place, with a tick and a cross along the bottom of the disc. */
+/** Rating gauge out of 25. Optionally edits impact and likelihood in place, saving each step as it is made, with a single dismiss tile along the bottom of the disc. */
 export function RatingDial({
   rating,
   edit,
 }: {
   rating: number;
-  edit?: { impact: number; likelihood: number; onChange: (v: { impact?: number; likelihood?: number }) => void; onSave: () => void; onCancel: () => void; busy?: boolean; unchanged?: boolean };
+  edit?: { impact: number; likelihood: number; onChange: (v: { impact?: number; likelihood?: number }) => void; onDone: () => void };
 }) {
   const shown = edit ? edit.impact * edit.likelihood : rating;
   const level = riskLevel(shown);
   const current = BANDS.find((b) => shown <= b.max) ?? BANDS[2]!;
   const knobDeg = current.from + Math.min(Math.max((shown - current.min) / (current.max - current.min), 0), 1) * (current.to - current.from);
   const [kx, ky] = at(knobDeg).split(" ").map(Number) as [number, number];
-  const tile = "flex h-full flex-1 cursor-pointer items-center justify-center rounded-t-[5px] disabled:cursor-not-allowed disabled:opacity-50";
 
   return (
     <div className="relative mx-auto h-[190px] w-[240px]" role="img" aria-label={`Risk rating ${shown} out of 25, ${level}`}>
@@ -66,8 +65,10 @@ export function RatingDial({
             {/* The tiles sit in a circle 4px inside the disc, so their bottom corners follow its curve. */}
             <div className="pointer-events-none absolute inset-1 overflow-hidden rounded-full">
               <div className="pointer-events-auto absolute inset-x-0 bottom-0 flex h-[46px] gap-1">
-                <button type="button" aria-label="Save" disabled={edit.busy || edit.unchanged} onClick={edit.onSave} className={`${tile} bg-brand-bg text-brand-text-muted hover:bg-brand-line`}><Check className="size-5" strokeWidth={2.5} /></button>
-                <button type="button" aria-label="Cancel" disabled={edit.busy} onClick={edit.onCancel} className={`${tile} bg-field text-ink-muted hover:bg-line`}><X className="size-5" strokeWidth={2.5} /></button>
+                <button type="button" aria-label="Done editing" onClick={edit.onDone} className="group flex h-full flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-t-[5px] bg-field text-[12px] font-medium text-ink-muted transition-[background-color,color,transform] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:bg-line hover:text-ink active:scale-[0.97]">
+                  <X className="size-3.5 transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:rotate-90" strokeWidth={1.75} />
+                  Done
+                </button>
               </div>
             </div>
           </>

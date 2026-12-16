@@ -32,6 +32,13 @@ export const allCategories = () =>
     return Array.from(new Set([...RISK_CATEGORIES, ...cats]));
   });
 
+const uuidList = Joi.string()
+  .empty('')
+  .custom((v: string, helpers) => {
+    const parts = v.split(',').filter(Boolean);
+    return parts.every((p) => Joi.string().uuid().validate(p).error === undefined) ? parts : helpers.error('any.invalid');
+  });
+
 const QUICK = ['noMitigation', 'dueForReview', 'myRisks', 'archived', 'highRisk', 'unassigned', 'overdueActions', 'changedThisWeek'] as const;
 export const csv = (valid: readonly string[]) =>
   Joi.string()
@@ -41,25 +48,27 @@ export const csv = (valid: readonly string[]) =>
       return parts.every((p) => valid.includes(p)) ? parts : helpers.error('any.invalid');
     });
 
-const registerQuerySchema = Joi.object({
+export const registerQuerySchema = Joi.object({
   departmentId: Joi.string().uuid().empty(''),
   divisionId: Joi.string().uuid().empty(''),
   q: Joi.string().trim().max(100).empty(''),
   quick: csv(QUICK).default([]),
   status: Joi.string().valid('active', 'inactive', 'all').default('all'),
-  category: Joi.string().max(100).empty(''),
+  // Comma-separated lists: a risk matches if it is any of the values. `responses` may also hold "noPlan" (no mitigation plan at all).
+  categories: Joi.string().max(1000).empty('').custom((v: string) => v.split(',').filter(Boolean)),
   rating: csv(['high', 'medium', 'low']).default([]),
   month: Joi.string().pattern(/^\d{4}-(0[1-9]|1[0-2])$/).empty(''),
-  ownerId: Joi.string().uuid().empty(''),
-  response: Joi.string().valid('accept', 'mitigate', 'transfer', 'avoid').empty(''),
+  owners: uuidList,
+  responses: csv(['accept', 'mitigate', 'transfer', 'avoid', 'noPlan']),
+  departments: uuidList,
   reviewMonth: Joi.string().pattern(/^\d{4}-(0[1-9]|1[0-2])$/).empty(''),
   reviewState: csv(['reviewed', 'not_reviewed']).default([]),
-  sort: Joi.string().valid('latest', 'rating_desc', 'rating_asc', 'reviewed', 'title', 'department', 'owner', 'status').default('latest'),
+  sort: Joi.string().valid('latest', 'rating_desc', 'rating_asc', 'reviewed', 'title', 'department', 'owner', 'status').default('rating_desc'),
   page: Joi.number().integer().min(1).default(1),
   perPage: Joi.number().integer().min(1).max(100).default(8),
 });
 
-type RegisterFilters = {
+export type RegisterFilters = {
   departmentId?: string;
   divisionId?: string;
   /** Access scope (not a user filter): only these departments' risks. */
@@ -71,11 +80,13 @@ type RegisterFilters = {
   q?: string;
   quick: string[];
   status: 'active' | 'inactive' | 'all';
-  category?: string;
+  categories?: string[];
   rating: string[];
   month?: string;
-  ownerId?: string;
-  response?: string;
+  owners?: string[];
+  responses?: string[];
+  /** Any of these departments (the department filter of a division register). */
+  departments?: string[];
   reviewMonth?: string;
   reviewState?: string[];
 };
@@ -91,6 +102,7 @@ export const ratingSql = (month?: string) =>
 export function applyFilters(q: Knex.QueryBuilder, f: RegisterFilters, userId: string, omit: 'department' | 'rating' | null = null) {
   q.where((w) => (f.quick.includes('archived') ? w.whereNotNull('r.archived_at') : w.whereNull('r.archived_at')));
   if (f.departmentId && omit !== 'department') q.where('r.department_id', f.departmentId);
+  if (f.departments?.length && omit !== 'department') q.whereIn('r.department_id', f.departments);
   if (f.departmentIds) {
     const { departmentIds, alsoDivisionIds } = f;
     q.where((w) => {
@@ -101,7 +113,7 @@ export function applyFilters(q: Knex.QueryBuilder, f: RegisterFilters, userId: s
   if (f.divisionIds) q.whereExists(db('risk_divisions as rd3').whereRaw('rd3.risk_id = r.id').whereIn('rd3.division_id', f.divisionIds));
   if (f.status === 'active') q.whereIn('r.status', ['open', 'in_progress']);
   if (f.status === 'inactive') q.where('r.status', 'closed');
-  if (f.category) q.where('r.category', f.category);
+  if (f.categories?.length) q.whereIn('r.category', f.categories);
   if (f.q) {
     const like = `%${f.q.replace(/[%_\\]/g, '\\$&')}%`;
     q.where((w) =>
@@ -124,8 +136,14 @@ export function applyFilters(q: Knex.QueryBuilder, f: RegisterFilters, userId: s
   }
   // A division is an organisational unit a risk affects (risk_divisions), as opposed to the department that owns it.
   if (f.divisionId) q.whereExists(db('risk_divisions as rd').whereRaw('rd.risk_id = r.id').where('rd.division_id', f.divisionId));
-  if (f.ownerId) q.where('r.owner_id', f.ownerId);
-  if (f.response) q.where('r.risk_response', f.response);
+  if (f.owners?.length) q.whereIn('r.owner_id', f.owners);
+  if (f.responses?.length) {
+    const responses = f.responses.filter((x) => x !== 'noPlan');
+    q.where((w) => {
+      if (responses.length) w.whereIn('r.risk_response', responses);
+      if (f.responses!.includes('noPlan')) w.orWhereNotExists(db('mitigation_actions as a').whereRaw('a.risk_id = r.id'));
+    });
+  }
   // Exactly one box ticked filters; both or neither means no review filter.
   if (f.reviewState?.length === 1) {
     let reviewed = 'r.last_reviewed_at is not null';
@@ -191,16 +209,8 @@ const ORDER: Record<string, OrderBy[]> = {
 export const orderFor = (sort: string, rating: string) =>
   (ORDER[sort] ?? ORDER.latest!).map((o) => (o.column === 'r.rating' ? { ...o, column: db.raw(rating) as unknown as string } : o));
 
-// GET /risks/register — filtered, sorted, paginated list plus the facet counts the register's controls show.
-router.get('/register', async (req, res) => {
-  const { error, value } = registerQuerySchema.validate(req.query, { abortEarly: false, stripUnknown: true });
-  if (error) {
-    res.status(400).json({ status: 'error', data: null, message: error.message });
-    return;
-  }
-  const f = value as RegisterFilters & { sort: string; page: number; perPage: number };
-  const userId = req.user!.userId;
-  // A Risk Champion or Department Lead only ever sees their own department's register; a Division Lead only their division's.
+/** A Risk Champion or Department Lead only ever sees their own department's register; a Division Lead only their division's. */
+export async function applyAccessScope(f: RegisterFilters, userId: string) {
   const { departments: own, divisions: ownDivisions, alsoDivisions } = await scopes(userId);
   if (own) {
     f.departmentIds = own;
@@ -210,6 +220,18 @@ router.get('/register', async (req, res) => {
     f.divisionIds = ownDivisions;
     f.departmentId = undefined;
   }
+}
+
+// GET /risks/register — filtered, sorted, paginated list plus the facet counts the register's controls show.
+router.get('/register', async (req, res) => {
+  const { error, value } = registerQuerySchema.validate(req.query, { abortEarly: false, stripUnknown: true });
+  if (error) {
+    res.status(400).json({ status: 'error', data: null, message: error.message });
+    return;
+  }
+  const f = value as RegisterFilters & { sort: string; page: number; perPage: number };
+  const userId = req.user!.userId;
+  await applyAccessScope(f, userId);
 
   try {
     const rating = ratingSql(f.month);
@@ -396,7 +418,7 @@ router.post('/', denyDivisionLead, async (req, res) => {
           created_by: req.user!.userId,
         })
         .returning(['id', 'code']);
-      if (v.description) await trx('risk_description_versions').insert({ risk_id: row.id, body: v.description, edited_by: req.user!.userId });
+      if (v.description) await trx('risk_description_versions').insert({ risk_id: row.id, title: v.title, body: v.description, edited_by: req.user!.userId });
       await trx.raw(`insert into risk_rating_snapshots (risk_id, month, rating) values (?, date_trunc('month', now())::date, ?)`, [row.id, v.impact * v.likelihood]);
       if (v.divisionIds.length) await trx('risk_divisions').insert(v.divisionIds.map((d: string) => ({ risk_id: row.id, division_id: d })));
       if (v.action) {

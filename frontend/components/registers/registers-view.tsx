@@ -5,7 +5,7 @@ import { ArrowUpRight, Briefcase, Building2, Cog, Construction, FolderKanban, La
 import type { RegisterSummary } from "@/lib/risk";
 import { cn } from "@/lib/utils";
 
-export const ICONS: Record<string, LucideIcon> = {
+const ICONS: Record<string, LucideIcon> = {
   PPL: Users,
   LEG: Scale,
   LG: Scale,

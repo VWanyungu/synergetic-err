@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { riskLevel } from "@/lib/risk";
 import { currentMonth, DateFilter, monthLabel } from "@/components/risk-register/filter-menus";
 import { usePeriod } from "@/contexts/period-context";
@@ -21,6 +21,11 @@ export default function RiskDistributionPage() {
   const [picked, setDepartmentId] = useState("");
   const [cell, setCell] = useState<Cell | null>(null);
   const [rating, setRating] = useState("");
+  // The dashboard's High, Medium and Low labels link here with ?rating=…
+  useEffect(() => {
+    const r = new URLSearchParams(window.location.search).get("rating");
+    if (r === "high" || r === "medium" || r === "low") setRating(r);
+  }, []);
   const departments = useDepartments();
   // A Risk Champion has one department, theirs, and cannot look at the others.
   const registers = useRegisters();

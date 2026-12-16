@@ -2,6 +2,22 @@ import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-r
 import { cn } from "@/lib/utils";
 
 const BTN = "flex size-9 items-center justify-center rounded-lg text-[13px] font-medium";
+const EASE = "ease-[cubic-bezier(0.32,0.72,0,1)]";
+
+/** Round page-step button, shared with the register footer. */
+export function Round({ label, disabled, onClick, children }: { label: string; disabled: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      className={cn("flex size-9 items-center justify-center rounded-full border border-line bg-surface transition duration-300 active:scale-95 disabled:text-ink-muted disabled:opacity-50", EASE, !disabled && "cursor-pointer hover:bg-field")}
+    >
+      {children}
+    </button>
+  );
+}
 
 export function Pagination({
   page,
@@ -49,7 +65,14 @@ export function Pagination({
 
   return (
     <>
-    <div className="sm:hidden">{short}</div>
+    {/* Phones: the same "Page X of N" with round first, previous, next and last buttons as the register footer. */}
+    <div className="flex items-center justify-end gap-1.5 pt-4 text-[14px] sm:hidden">
+      <span className="mr-1 whitespace-nowrap font-medium">Page {page} of {last}</span>
+      <Round label="First page" disabled={page <= 1} onClick={() => onPageChange(1)}><ChevronsLeft className="size-4" /></Round>
+      <Round label="Previous page" disabled={page <= 1} onClick={() => onPageChange(page - 1)}><ChevronLeft className="size-4" /></Round>
+      <Round label="Next page" disabled={page >= last} onClick={() => onPageChange(page + 1)}><ChevronRight className="size-4" /></Round>
+      <Round label="Last page" disabled={page >= last} onClick={() => onPageChange(last)}><ChevronsRight className="size-4" /></Round>
+    </div>
     <div className="hidden items-center justify-between gap-3 pt-4 sm:flex">
       <span className="text-[13px] text-ink-muted">
         {from}–{to} of {total} {label}

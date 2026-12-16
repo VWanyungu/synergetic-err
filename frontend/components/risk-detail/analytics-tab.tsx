@@ -1,13 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAnalytics } from "@/hooks/queries/use-risk-detail";
 import { Skeleton } from "@/components/risk-detail/ui";
 import { fmtMonth } from "@/lib/risk-detail";
 import { LEVEL_TEXT, riskLevel } from "@/lib/risk";
 import { cn } from "@/lib/utils";
 
-const W = 1000, H = 300, L = 44, RIGHT = 14, T = 12, B = 30;
+// A phone gets a narrower drawing so the text isn't scaled down to nothing; the plot is also taller.
+const DESKTOP = { W: 1000, H: 300 }, PHONE = { W: 380, H: 260 };
+const L = 44, RIGHT = 14, T = 12, B = 30;
 const MONTH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const LEVEL_PILL = { Low: "bg-success-bg text-success-fg", Medium: "bg-warning-bg text-warning-fg", High: "bg-danger-bg text-danger-fg" };
 
@@ -23,9 +25,18 @@ interface ChartPoint {
 /** `bands` puts each point in the middle of its own slot (years), instead of spreading them edge to edge (months). */
 function Chart({ points, bands }: { points: ChartPoint[]; bands?: boolean }) {
   const [hover, setHover] = useState<number | null>(null);
+  const [phone, setPhone] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 639px)");
+    const sync = () => setPhone(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+  const { W, H } = phone ? PHONE : DESKTOP;
   const x = (i: number) => (bands ? L + ((i + 0.5) * (W - L - RIGHT)) / points.length : L + (points.length === 1 ? (W - L - RIGHT) / 2 : (i * (W - L - RIGHT)) / (points.length - 1)));
   const y = (r: number) => T + (1 - r / 25) * (H - T - B);
-  const step = Math.ceil(points.length / 12);
+  const step = Math.ceil(points.length / (phone ? 6 : 12));
   const h = hover === null ? null : points[hover]!;
   return (
     <div className="relative">
@@ -77,7 +88,7 @@ function Chart({ points, bands }: { points: ChartPoint[]; bands?: boolean }) {
 export function AnalyticsTab({ riskId }: { riskId: string }) {
   const [range, setRange] = useState<"year" | "all">("year");
   const q = useAnalytics(riskId, range);
-  const pill = "cursor-pointer rounded-full px-4 py-1.5 text-[14px] font-medium";
+  const pill = "cursor-pointer rounded-full px-3 py-1 text-[13px] font-medium sm:px-4 sm:py-1.5 sm:text-[14px]";
   const a = q.data;
   // "Last 12 months" compares with the start of the window; "All time" compares this year's average with last year's.
   const yearly = range === "all";
@@ -110,8 +121,8 @@ export function AnalyticsTab({ riskId }: { riskId: string }) {
           ) : null}
         </div>
         <div className="flex gap-2" role="group" aria-label="Range">
-          <button type="button" aria-pressed={range === "year"} onClick={() => setRange("year")} className={cn(pill, range === "year" ? "bg-brand text-white" : "border border-line-input bg-surface")}>Last 12 months</button>
-          <button type="button" aria-pressed={range === "all"} onClick={() => setRange("all")} className={cn(pill, range === "all" ? "bg-brand text-white" : "border border-line-input bg-surface")}>All time</button>
+          <button type="button" aria-pressed={range === "year"} onClick={() => setRange("year")} className={cn(pill, range === "year" ? "bg-button text-white" : "border border-line-input bg-surface")}>Last 12 months</button>
+          <button type="button" aria-pressed={range === "all"} onClick={() => setRange("all")} className={cn(pill, range === "all" ? "bg-button text-white" : "border border-line-input bg-surface")}>All time</button>
         </div>
       </div>
 

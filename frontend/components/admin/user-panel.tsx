@@ -9,7 +9,7 @@ import { RoleChip, ScopeChip } from "@/components/admin/scope-chip";
 import { TextField } from "@/components/risk-form/fields";
 import { Avatar, SectionLabel } from "@/components/risk-detail/ui";
 import { useDepartments } from "@/hooks/queries/use-risks";
-import { useCreateUser, useRemoveSessions, useSetForcePasswordReset, useSetUserStatus, useUpdateUser, type RoleName, type UserRow } from "@/hooks/queries/use-users";
+import { useCreateUser, useRemoveSessions, useSetForcePasswordReset, useSetUserPassword, useSetUserStatus, useUpdateUser, type RoleName, type UserRow } from "@/hooks/queries/use-users";
 import { fmtDate } from "@/lib/risk-detail";
 import { cn } from "@/lib/utils";
 
@@ -29,6 +29,8 @@ export function UserPanel({ user, actorIsAdmin, isSelf, onClose }: { user: UserR
   const setStatus = useSetUserStatus(user?.id ?? "");
   const removeSessions = useRemoveSessions(user?.id ?? "");
   const forceReset = useSetForcePasswordReset(user?.id ?? "");
+  const setPassword = useSetUserPassword(user?.id ?? "");
+  const [newPassword, setNewPassword] = useState<string | null>(null);
 
   const [first, setFirst] = useState(user?.first_name ?? "");
   const [last, setLast] = useState(user?.last_name ?? "");
@@ -77,6 +79,14 @@ export function UserPanel({ user, actorIsAdmin, isSelf, onClose }: { user: UserR
   const toggleForceReset = () =>
     forceReset.mutate(!mustReset, {
       onSuccess: () => toast.success(mustReset ? "Password reset no longer required" : "They must set a new password at next sign-in"),
+      onError: (e) => toast.error(e.message),
+    });
+  const savePassword = () =>
+    setPassword.mutate(newPassword ?? "", {
+      onSuccess: () => {
+        toast.success("Password changed. They must set a new one at next sign-in");
+        setNewPassword(null);
+      },
       onError: (e) => toast.error(e.message),
     });
   const signOut = () =>
@@ -182,6 +192,20 @@ export function UserPanel({ user, actorIsAdmin, isSelf, onClose }: { user: UserR
                 {forceReset.isPending && <LoaderCircle className="size-3.5 animate-spin" />}
                 {mustReset ? "Reset required" : "Force password reset"}
               </button>
+
+              {actorIsAdmin && !isSelf &&
+                (newPassword === null ? (
+                  <button type="button" disabled={locked} onClick={() => setNewPassword("")} className={cn(BUTTON, "bg-field hover:bg-line")}>Change password</button>
+                ) : (
+                  <div className="flex gap-2">
+                    <input type="text" autoComplete="off" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="New password (8+ characters)" className="h-8 rounded-full bg-field px-3 text-[13px]" />
+                    <button type="button" disabled={newPassword.length < 8 || setPassword.isPending} onClick={savePassword} className="btn-primary btn-auto !py-1.5 !text-[14px]">
+                      {setPassword.isPending && <LoaderCircle className="size-3.5 animate-spin" />}
+                      Save
+                    </button>
+                    <button type="button" onClick={() => setNewPassword(null)} className="btn-secondary btn-auto !py-1.5 !text-[14px]">Cancel</button>
+                  </div>
+                ))}
 
               <button type="button" disabled={locked || isSelf || setStatus.isPending} onClick={toggleStatus} title={isSelf ? "You cannot deactivate your own account" : undefined} className={cn(BUTTON, deactivated ? "bg-success-bg text-success-fg hover:opacity-80" : "bg-danger-bg text-danger-fg hover:opacity-80")}>
                   {setStatus.isPending && <LoaderCircle className="size-3.5 animate-spin" />}

@@ -1,11 +1,11 @@
 "use client";
 
 import { useRef } from "react";
-import { Camera, LoaderCircle } from "lucide-react";
+import { Camera, LoaderCircle, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Alert } from "@/components/auth/auth-ui";
 import { Skeleton } from "@/components/risk-detail/ui";
-import { MAX_IMAGE_BYTES, useMe, useUploadProfileImage } from "@/hooks/queries/use-me";
+import { MAX_IMAGE_BYTES, useMe, useRemoveProfileImage, useUploadProfileImage } from "@/hooks/queries/use-me";
 import { fmtDate } from "@/lib/risk-detail";
 
 const HEAD = "text-[12px] font-medium leading-[1.3] text-placeholder";
@@ -16,6 +16,7 @@ const WHOLE_ORG = ["Admin", "Risk Officer"];
 function useImagePicker(kind: "avatar" | "banner") {
   const input = useRef<HTMLInputElement>(null);
   const upload = useUploadProfileImage(kind);
+  const remove = useRemoveProfileImage(kind);
   const onFile = (file?: File) => {
     if (!file) return;
     if (!file.type.startsWith("image/")) return void toast.error("Choose an image file.");
@@ -23,7 +24,8 @@ function useImagePicker(kind: "avatar" | "banner") {
     upload.mutate(file, { onSuccess: () => toast.success(kind === "avatar" ? "Profile picture updated" : "Banner updated"), onError: (e) => toast.error(e.message) });
   };
   const picker = <input ref={input} type="file" accept="image/*" hidden onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ""; }} />;
-  return { open: () => input.current?.click(), busy: upload.isPending, picker };
+  const removeImage = () => remove.mutate(undefined, { onSuccess: () => toast.success(kind === "avatar" ? "Profile picture removed" : "Banner removed"), onError: (e) => toast.error(e.message) });
+  return { open: () => input.current?.click(), remove: removeImage, busy: upload.isPending || remove.isPending, picker };
 }
 
 export default function ProfilePage() {
@@ -46,18 +48,28 @@ export default function ProfilePage() {
   const scope = (r: (typeof u.roles)[number]) => (WHOLE_ORG.includes(r.role) ? "All departments" : (r.department ?? r.division ?? "No department set"));
 
   return (
-    // The page gutter is 24px a side; at full width the card runs the whole 1200px.
-    <div className="rounded-[28px] border border-line bg-surface p-3 min-[1248px]:-mx-6">
+    <>
+      {/* Full-bleed: cancels the layout's top padding and breaks out of its max-width column. Height = old padding + card padding + banner. */}
       <div
-        className="relative h-[120px] w-full rounded-[20px] bg-gradient-to-r from-brand-bg via-brand-line to-brand-bg bg-cover bg-center sm:h-[200px]"
+        className="relative -mt-8 ml-[calc(50%-50vw)] h-[164px] w-screen bg-gradient-to-r from-brand-bg via-brand-line to-brand-bg bg-cover bg-center sm:-mt-12 sm:h-[260px]"
         style={u.bannerUrl ? { backgroundImage: `url(${u.bannerUrl})` } : undefined}
       >
-        <button type="button" onClick={banner.open} disabled={banner.busy} className="absolute bottom-3 right-3 flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-surface/90 px-3 text-[13px] font-medium hover:bg-surface disabled:opacity-60 sm:bottom-4 sm:right-4">
-          {banner.busy ? <LoaderCircle className="size-3.5 animate-spin" /> : <Camera className="size-3.5" />}
-          {u.bannerUrl ? "Change banner" : "Add banner"}
-        </button>
+        <div className="mx-auto flex h-full max-w-[1200px] items-end justify-end gap-2 px-4 pb-3 sm:px-6 sm:pb-4">
+          {u.bannerUrl && (
+            <button type="button" onClick={banner.remove} disabled={banner.busy} className="flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-surface/90 px-3 text-[13px] font-medium hover:bg-surface disabled:opacity-60">
+              <Trash2 className="size-3.5" />
+              Remove
+            </button>
+          )}
+          <button type="button" onClick={banner.open} disabled={banner.busy} className="flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-surface/90 px-3 text-[13px] font-medium hover:bg-surface disabled:opacity-60">
+            {banner.busy ? <LoaderCircle className="size-3.5 animate-spin" /> : <Camera className="size-3.5" />}
+            {u.bannerUrl ? "Change banner" : "Add banner"}
+          </button>
+        </div>
         {banner.picker}
       </div>
+      {/* The page gutter is 24px a side; at full width the card runs the whole 1200px. */}
+      <div className="rounded-[28px] rounded-t-none bg-surface pt-3 min-[1248px]:-mx-6">
       <div className="relative flex flex-col gap-10 px-4 pb-8 pt-6 sm:px-10 sm:pb-10 lg:flex-row lg:gap-16">
         <div className="absolute left-4 top-[-44px] size-[88px] sm:left-10 sm:top-[-64px] sm:size-[128px]">
           <div
@@ -66,9 +78,14 @@ export default function ProfilePage() {
           >
             {!u.avatarUrl && <span className="text-[28px] font-semibold tracking-[-1px] text-brand sm:text-[40px]">{initials}</span>}
           </div>
-          <button type="button" onClick={avatar.open} disabled={avatar.busy} aria-label="Change profile picture" className="absolute -bottom-1.5 -right-1.5 flex size-[34px] cursor-pointer items-center justify-center rounded-full bg-brand text-white hover:bg-brand-hover disabled:opacity-60">
+          <button type="button" onClick={avatar.open} disabled={avatar.busy} aria-label="Change profile picture" className="absolute -bottom-1.5 -right-1.5 flex size-[34px] cursor-pointer items-center justify-center rounded-full bg-button text-white hover:bg-button-hover disabled:opacity-60">
             {avatar.busy ? <LoaderCircle className="size-4 animate-spin" /> : <Camera className="size-4" />}
           </button>
+          {u.avatarUrl && (
+            <button type="button" onClick={avatar.remove} disabled={avatar.busy} aria-label="Remove profile picture" className="absolute -bottom-1.5 -left-1.5 flex size-[34px] cursor-pointer items-center justify-center rounded-full bg-surface text-ink-muted shadow hover:text-ink disabled:opacity-60">
+              <Trash2 className="size-4" />
+            </button>
+          )}
           {avatar.picker}
         </div>
 
@@ -106,6 +123,7 @@ export default function ProfilePage() {
           </div>
         </div>
       </div>
-    </div>
+      </div>
+    </>
   );
 }
