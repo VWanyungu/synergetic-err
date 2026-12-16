@@ -3,11 +3,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Building2, ChevronDown, ChevronRight, Layers, List, Moon, Network, Plus, Sun } from "lucide-react";
+import { ChevronDown, ChevronRight, Moon, Plus, Sun } from "lucide-react";
 import { MobileNav } from "@/components/layout/mobile-nav";
 import { GlobalSearch } from "@/components/layout/global-search";
 import { useTheme } from "@/components/theme-provider";
-import { ICONS } from "@/components/registers/registers-view";
 import { useDivisions, useRegisters } from "@/hooks/queries/use-registers";
 import { useUnreadCount } from "@/hooks/queries/use-notifications";
 import { useMe } from "@/hooks/queries/use-me";
@@ -18,14 +17,13 @@ import { cn } from "@/lib/utils";
 const LINK = "flex h-9 whitespace-nowrap items-center gap-1.5 rounded-md px-3.5 text-[14px] font-medium leading-[1.4]";
 
 const COLUMNS = [
-  { kind: "department", label: "Departments", all: "/risks", base: "/risks/register", icon: Building2 },
-  { kind: "division", label: "Divisions", all: "/risks?kind=division", base: "/risks/division", icon: Network },
+  { kind: "department", label: "Departments", all: "/risks", base: "/risks/register" },
+  { kind: "division", label: "Divisions", all: "/risks?kind=division", base: "/risks/division" },
 ] as const;
 
 const ACTIVE = "bg-field text-ink";
 const IDLE = "text-ink-muted hover:bg-field/60";
-const ROW = "group/item flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-subtle focus-visible:bg-subtle";
-const TILE = "flex size-9 shrink-0 items-center justify-center rounded-lg transition-colors duration-300 group-hover/item:bg-brand group-hover/item:text-white group-focus-visible/item:bg-brand group-focus-visible/item:text-white";
+const ROW = "flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-subtle focus-visible:bg-subtle";
 
 /** The bell with its unread count set into the icon: a notch is cut from the bell and the number sits in it. */
 function BellWithCount({ count }: { count: number }) {
@@ -80,9 +78,9 @@ export function Navbar() {
   );
 
   return (
-    <header className="sticky top-0 z-50 flex h-[72px] items-center gap-2 border-b border-line bg-surface px-4 sm:px-6 lg:gap-4 lg:px-8">
+    <header className="sticky top-0 z-50 flex h-14 items-center gap-2 border-b border-line bg-surface px-4 sm:px-6 lg:gap-4 lg:px-8">
       <Link href="/" className="shrink-0">
-        <Image src="/synergetic-logo.png" alt="Synergetic" width={106} height={45} priority />
+        <Image src="/synergetic-logo.png" alt="Synergetic" width={80} height={34} priority />
       </Link>
       <nav className="ml-4 hidden items-center gap-1 lg:flex">
         {/* A Division Lead has one place to go: their divisions' registers. */}
@@ -97,33 +95,28 @@ export function Navbar() {
           </Link>
           {/* pt-2 bridges the gap so the pointer can travel from the tab to the panel */}
           <div className="invisible absolute left-0 top-full z-50 pt-2 opacity-0 transition-opacity duration-200 group-has-[:focus-visible]:visible group-has-[:focus-visible]:opacity-100 group-hover:visible group-hover:opacity-100">
-            <div className="w-[280px] rounded-2xl border border-line bg-surface p-2 shadow-[0_8px_30px_rgba(17,17,17,0.08)]">
+            <div className="w-[280px] rounded-2xl border border-line bg-surface p-1.5 shadow-[0_8px_30px_rgba(17,17,17,0.08)]">
               <Link href="/risks" className={cn(ROW, pathname === "/risks" && "bg-subtle")}>
-                <span className={cn(TILE, "bg-field text-ink")}><List className="size-4" aria-hidden /></span>
                 <span className="min-w-0 flex-1 text-[14px] font-medium leading-[1.4]">All registers</span>
               </Link>
-              <div className="mx-3 my-1.5 h-px bg-line" />
-              {COLUMNS.filter((c) => !(hideDivisions && c.kind === "division")).map(({ kind, label, all, base, icon: KindIcon }) => {
+              {COLUMNS.filter((c) => !(hideDivisions && c.kind === "division")).map(({ kind, label, all, base }) => {
                 const list = kind === "division" ? divisions : registers;
                 const inKind = pathname.startsWith(base);
                 return (
                   // Secondary menu: hovering (or focusing) a kind opens its list to the right.
                   <div key={kind} className="group/sub relative">
                     <Link href={all} className={cn(ROW, "group-hover/sub:bg-subtle group-has-[:focus-visible]/sub:bg-subtle", inKind && "bg-subtle")}>
-                      <span className={cn(TILE, "bg-field text-ink group-hover/sub:bg-brand group-hover/sub:text-white")}><KindIcon className="size-4" aria-hidden /></span>
                       <span className="min-w-0 flex-1 text-[14px] font-medium leading-[1.4]">{label}</span>
                       <ChevronRight className="size-4 shrink-0" aria-hidden />
                     </Link>
                     {/* pl-2 bridges the gap so the pointer can travel into the submenu */}
-                    <div className="invisible absolute left-full top-[-9px] z-50 pl-2 opacity-0 transition-opacity duration-200 group-hover/sub:visible group-hover/sub:opacity-100 group-has-[:focus-visible]/sub:visible group-has-[:focus-visible]/sub:opacity-100">
-                      <ul className="max-h-[460px] w-[300px] overflow-y-auto rounded-2xl border border-line bg-surface p-2 shadow-[0_8px_30px_rgba(17,17,17,0.08)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    <div className="invisible absolute left-full top-[-7px] z-50 pl-2 opacity-0 transition-opacity duration-200 group-hover/sub:visible group-hover/sub:opacity-100 group-has-[:focus-visible]/sub:visible group-has-[:focus-visible]/sub:opacity-100">
+                      <ul className="max-h-[460px] w-[300px] overflow-y-auto rounded-2xl border border-line bg-surface p-1.5 shadow-[0_8px_30px_rgba(17,17,17,0.08)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                         {list.data?.map((r) => {
-                          const Icon = ICONS[r.code] ?? Layers;
                           const href = `${base}/${r.id}`;
                           return (
                             <li key={r.id}>
-                              <Link href={href} className={cn(ROW, "py-2", pathname === href && "bg-subtle")}>
-                                <span className={cn(TILE, "size-8 bg-field text-ink")}><Icon className="size-4" aria-hidden /></span>
+                              <Link href={href} className={cn(ROW, pathname === href && "bg-subtle")}>
                                 <span className="min-w-0 flex-1 truncate text-[14px] font-medium leading-[1.4]">{r.name}</span>
                                 <span className="text-[13px] leading-normal text-ink-muted">{r.total}</span>
                               </Link>

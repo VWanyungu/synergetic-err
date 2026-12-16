@@ -75,7 +75,7 @@ export function MobileNav() {
         <span className={cn("absolute h-[1.5px] w-5 rounded-full bg-ink transition-transform duration-500", EASE, open ? "-rotate-45" : "translate-y-[3.5px]")} />
       </button>
 
-      <div aria-hidden={!open} className={cn("fixed inset-x-0 bottom-0 top-[72px] z-40 overflow-y-auto overscroll-contain border-t border-line bg-surface px-4 pb-10 pt-5 transition-[opacity,visibility] duration-500 lg:hidden", EASE, open ? "visible opacity-100" : "invisible opacity-0")}>
+      <div aria-hidden={!open} className={cn("fixed inset-x-0 bottom-0 top-14 z-40 overflow-y-auto overscroll-contain border-t border-line bg-surface px-4 pb-10 pt-5 transition-[opacity,visibility] duration-500 lg:hidden", EASE, open ? "visible opacity-100" : "invisible opacity-0")}>
         <GlobalSearch mobile onNavigate={() => setOpen(false)} />
 
         <nav className="mt-5 flex flex-col gap-0.5">

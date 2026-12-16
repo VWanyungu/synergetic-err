@@ -26,11 +26,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <Providers>
             <AuthProvider>{children}</AuthProvider>
           </Providers>
-          {/* Toasts as in Gas Connect: a tinted bar with an icon and a close button, top right of the content area, below the 72px navbar. */}
+          {/* Toasts as in Gas Connect: a tinted bar with an icon and a close button, top right of the content area, below the 56px navbar. */}
         <Toaster
           position="top-right"
-          offset={{ top: 88, right: 24 }}
-          mobileOffset={{ top: 88, right: 16, left: 16 }}
+          offset={{ top: 72, right: 24 }}
+          mobileOffset={{ top: 72, right: 16, left: 16 }}
           closeButton
           icons={{
             success: <CircleCheck className="size-[22px]" />,
