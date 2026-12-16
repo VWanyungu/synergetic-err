@@ -84,7 +84,7 @@ export default function DashboardPage() {
           <Card coreClassName="gap-4 px-4 py-5 sm:px-6">
             <div className="flex items-center justify-between">
               <h2 className="text-[14px] font-medium leading-[1.4]">Highest rated risks</h2>
-              <Link href={`/risks/register/${data.departmentId || "all"}`} className="flex items-center gap-1 text-[13px] leading-normal text-ink-muted hover:text-ink">
+              <Link href="/risks/distribution?rating=high" className="flex items-center gap-1 text-[13px] leading-normal text-ink-muted hover:text-ink">
                 View all
                 <ChevronRight className="size-3 text-ink" aria-hidden />
               </Link>

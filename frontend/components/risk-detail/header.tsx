@@ -93,11 +93,14 @@ export function RiskHeader({ risk, tab, onTab, banner }: { risk: RiskDetail; tab
       {editing ? (
         <div className="flex flex-col gap-3">
           <TextField label="Title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={255} autoFocus onKeyDown={(e) => e.key === "Enter" && canSave && save()} />
-          <TextareaField label="Description" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={5000} />
+          <div className="flex flex-col gap-2">
+            <TextareaField label="Description" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={5000} />
+            <div className="sticky bottom-3 z-10 flex justify-end sm:hidden"><SaveCancel busy={patch.isPending} disabled={!canSave} onSave={save} onCancel={() => setEditing(false)} /></div>
+          </div>
         </div>
       ) : (
         <h1 className="flex flex-wrap items-baseline gap-x-3 text-[26px] sm:text-[32px] font-semibold leading-[1.15] tracking-[-0.96px]">
-          <span className="[overflow-wrap:anywhere]">{risk.title}</span>
+          <span className="w-full [overflow-wrap:anywhere] sm:w-auto">{risk.title}</span>
           <span className="font-light text-ink-muted/70">{risk.code}</span>
           {risk.can.edit && (
             <button type="button" aria-label="Edit title" onClick={() => { setTitle(risk.title); setDescription(risk.description); setEditing(true); }} className="cursor-pointer self-center text-ink-muted hover:text-ink"><Pencil className="size-[18px]" /></button>
@@ -115,13 +118,13 @@ export function RiskHeader({ risk, tab, onTab, banner }: { risk: RiskDetail; tab
         <Pill risk={risk} />
         {risk.transfer && <TransferHistory risk={risk} />}
         {risk.descriptionEdits > 0 ? (
-          <div className="min-w-0 flex-1"><HistoryMenu riskId={risk.id} text={`Edited by ${risk.lastEditor ?? "someone"}`} noun="risk" /></div>
+          <div className="w-full min-w-0 max-sm:order-first sm:w-auto sm:flex-1"><HistoryMenu riskId={risk.id} text={`Edited by ${risk.lastEditor ?? "someone"}`} noun="risk" /></div>
         ) : (
-          <p className="min-w-0 flex-1 text-[14px] leading-normal text-ink-muted">
+          <p className="w-full min-w-0 max-sm:order-first text-[14px] sm:w-auto sm:flex-1 leading-normal text-ink-muted">
             <span className="font-medium text-ink">{risk.loggedBy ?? "Someone"}</span> logged this risk on {fmtDate(risk.loggedAt)}
           </p>
         )}
-        {editing && <SaveCancel busy={patch.isPending} disabled={!canSave} onSave={save} onCancel={() => setEditing(false)} />}
+        {editing && <div className="max-sm:hidden"><SaveCancel busy={patch.isPending} disabled={!canSave} onSave={save} onCancel={() => setEditing(false)} /></div>}
       </div>
 
       <div role="tablist" className="mt-3 flex gap-5 overflow-x-auto border-b border-line [scrollbar-width:none] sm:gap-7 [&::-webkit-scrollbar]:hidden">

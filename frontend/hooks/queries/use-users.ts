@@ -28,6 +28,7 @@ export interface UserRow {
 
 export interface UserFilters {
   page: number;
+  perPage: number;
   search: string;
   role: string;
   status: string;
@@ -40,7 +41,7 @@ interface UserList {
 }
 
 export const useUsers = (f: UserFilters) => {
-  const p = new URLSearchParams({ type: "multiple", page: String(f.page), limit: String(USERS_PER_PAGE) });
+  const p = new URLSearchParams({ type: "multiple", page: String(f.page), limit: String(f.perPage) });
   if (f.search) p.set("search", f.search);
   if (f.role) p.set("globalRole", f.role);
   if (f.status) p.set("status", f.status);
