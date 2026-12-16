@@ -96,11 +96,11 @@ export function RegisterPage({ mode, id }: { mode: "department" | "division"; id
     ...(filters.responses.length ? [{ id: "mitigation", label: `Mitigation: ${filters.responses.map((r) => MITIGATION.find((m) => m.id === r)?.name ?? r).join(", ")}`, onRemove: () => change({ responses: [] }) }] : []),
     ...(filters.ownerIds.length ? [{ id: "owner", label: `Owner: ${filters.ownerIds.map((o) => owners.data?.owners.find((x) => x.id === o)?.name ?? "…").join(", ")}`, onRemove: () => change({ ownerIds: [] }) }] : []),
     ...(filters.categories.length ? [{ id: "category", label: `Category: ${filters.categories.join(", ")}`, onRemove: () => change({ categories: [] }) }] : []),
-    ...(filters.sort !== "latest" ? [{ id: "order", label: `Order: ${ORDERS.find((o) => o.id === filters.sort)?.name ?? filters.sort}`, onRemove: () => change({ sort: "latest" }) }] : []),
+    ...(filters.sort !== DEFAULT_FILTERS.sort ? [{ id: "order", label: `Order: ${ORDERS.find((o) => o.id === filters.sort)?.name ?? filters.sort}`, onRemove: () => change({ sort: DEFAULT_FILTERS.sort }) }] : []),
     ...(filters.q ? [{ id: "q", label: `Search: ${filters.q}`, onRemove: () => change({ q: "" }) }] : []),
   ];
   const clearAll = () => {
-    change({ status: [], quick: [], responses: [], rating: [], month: "", reviewState: [], ownerIds: [], q: "", categories: [], sort: "latest", departmentIds: [] });
+    change({ status: [], quick: [], responses: [], rating: [], month: "", reviewState: [], ownerIds: [], q: "", categories: [], sort: DEFAULT_FILTERS.sort, departmentIds: [] });
     if (!division && departmentId && !own) router.push("/risks/register/all");
   };
 
