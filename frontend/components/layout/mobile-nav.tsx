@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 
 const EASE = "ease-[cubic-bezier(0.32,0.72,0,1)]";
 // Big type with a dashed rule under each row; the icon at the right says what the row does (arrow: opens a page, plus: expands).
-const ROW = "flex min-h-[52px] items-center justify-between border-b border-dashed border-line text-[20px] font-medium leading-[1.25] tracking-[-0.3px] transition-colors duration-300 active:text-brand";
+const ROW = "flex min-h-[60px] items-center justify-between border-b border-dashed border-line text-[20px] font-medium leading-[1.25] tracking-[-0.3px] transition-colors duration-300 active:text-brand";
 // Round icon buttons of the toolbar tray at the top.
 const TOOL = "flex size-10 cursor-pointer items-center justify-center rounded-full text-ink-muted transition-[background-color,color,transform] duration-300 active:scale-95 active:bg-surface active:text-ink";
 
