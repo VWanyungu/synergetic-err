@@ -110,8 +110,8 @@ export function AnalyticsTab({ riskId }: { riskId: string }) {
           ) : null}
         </div>
         <div className="flex gap-2" role="group" aria-label="Range">
-          <button type="button" aria-pressed={range === "year"} onClick={() => setRange("year")} className={cn(pill, range === "year" ? "bg-brand text-white" : "border border-line-input bg-surface")}>Last 12 months</button>
-          <button type="button" aria-pressed={range === "all"} onClick={() => setRange("all")} className={cn(pill, range === "all" ? "bg-brand text-white" : "border border-line-input bg-surface")}>All time</button>
+          <button type="button" aria-pressed={range === "year"} onClick={() => setRange("year")} className={cn(pill, range === "year" ? "bg-button text-white" : "border border-line-input bg-surface")}>Last 12 months</button>
+          <button type="button" aria-pressed={range === "all"} onClick={() => setRange("all")} className={cn(pill, range === "all" ? "bg-button text-white" : "border border-line-input bg-surface")}>All time</button>
         </div>
       </div>
 

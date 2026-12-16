@@ -83,7 +83,7 @@ function Toggle({ on, onClick, dot, hint, children }: { on: boolean; onClick: ()
       className={cn(
         "flex cursor-pointer items-center gap-2 rounded-full py-1.5 pl-3 pr-3.5 text-[13px] font-medium transition-[background-color,color,transform] duration-500 active:scale-[0.97]",
         EASE,
-        on ? "bg-brand text-white" : "bg-field hover:bg-line",
+        on ? "bg-button text-white" : "bg-field hover:bg-line",
       )}
     >
       {on ? <Check className="size-3.5" strokeWidth={2.5} aria-hidden /> : dot && <span className={cn("size-2 rounded-full", dot)} aria-hidden />}

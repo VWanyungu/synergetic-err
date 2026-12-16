@@ -66,7 +66,7 @@ export default function ProfilePage() {
           >
             {!u.avatarUrl && <span className="text-[28px] font-semibold tracking-[-1px] text-brand sm:text-[40px]">{initials}</span>}
           </div>
-          <button type="button" onClick={avatar.open} disabled={avatar.busy} aria-label="Change profile picture" className="absolute -bottom-1.5 -right-1.5 flex size-[34px] cursor-pointer items-center justify-center rounded-full bg-brand text-white hover:bg-brand-hover disabled:opacity-60">
+          <button type="button" onClick={avatar.open} disabled={avatar.busy} aria-label="Change profile picture" className="absolute -bottom-1.5 -right-1.5 flex size-[34px] cursor-pointer items-center justify-center rounded-full bg-button text-white hover:bg-button-hover disabled:opacity-60">
             {avatar.busy ? <LoaderCircle className="size-4 animate-spin" /> : <Camera className="size-4" />}
           </button>
           {avatar.picker}
