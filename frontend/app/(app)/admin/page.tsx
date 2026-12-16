@@ -9,6 +9,7 @@ import { UserPanel } from "@/components/admin/user-panel";
 import { Avatar, Skeleton } from "@/components/risk-detail/ui";
 import { Dropdown } from "@/components/ui/dropdown";
 import { Pagination } from "@/components/ui/pagination";
+import { RegisterFooter } from "@/components/risk-register/register-footer";
 import { useAuth } from "@/contexts/auth-context";
 import { useMe } from "@/hooks/queries/use-me";
 import { USERS_PER_PAGE, useUsers, type RoleName, type UserFilters, type UserRow } from "@/hooks/queries/use-users";
@@ -36,7 +37,7 @@ export default function AdminPage() {
   const router = useRouter();
   const { userId } = useAuth();
   const me = useMe();
-  const [filters, setFilters] = useState<UserFilters>({ page: 1, search: "", role: "", status: "" });
+  const [filters, setFilters] = useState<UserFilters>({ page: 1, perPage: USERS_PER_PAGE, search: "", role: "", status: "" });
   const [draft, setDraft] = useState("");
   const [seen, setSeen] = useState<UserRow | null>(null);
   // A user id opens their panel, "new" opens the create form, null shows the full table.
@@ -114,7 +115,7 @@ export default function AdminPage() {
                   <span className={cn("truncate text-[14px] leading-[1.4]", u.id === open ? "font-semibold" : "font-medium", u.status === "deactivated" && "text-ink-muted line-through")}>{u.first_name} {u.last_name}</span>
                 </button>
               ))}
-              <Pagination compact page={filters.page} perPage={USERS_PER_PAGE} total={data.pagination.total} label="users" onPageChange={(page) => setFilters((f) => ({ ...f, page }))} />
+              <Pagination compact page={filters.page} perPage={filters.perPage} total={data.pagination.total} label="users" onPageChange={(page) => setFilters((f) => ({ ...f, page }))} />
             </nav>
           ) : (
             <div className="animate-fade-up">
@@ -157,7 +158,7 @@ export default function AdminPage() {
                   ))}
                 </div>
               </div>
-              <Pagination page={filters.page} perPage={USERS_PER_PAGE} total={data.pagination.total} label="users" onPageChange={(page) => setFilters((f) => ({ ...f, page }))} />
+              <RegisterFooter summary={`${(filters.page - 1) * filters.perPage + 1}–${Math.min(filters.page * filters.perPage, data.pagination.total)} of ${data.pagination.total} users`} page={filters.page} perPage={filters.perPage} total={data.pagination.total} onPage={(page) => setFilters((f) => ({ ...f, page }))} onPerPage={(perPage) => change({ perPage })} />
             </div>
           )}
           {panelOpen && <div className="min-w-0 lg:pl-8"><UserPanel key={open} user={selected} actorIsAdmin={roles.includes("Admin")} isSelf={selected?.id === userId} onClose={() => setOpen(null)} /></div>}

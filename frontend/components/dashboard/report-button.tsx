@@ -40,10 +40,10 @@ export function ReportButton({ data, preparedBy }: { data: DashboardData; prepar
       type="button"
       onClick={download}
       disabled={busy}
-      className="flex h-[34px] cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border border-line-input bg-surface px-4 text-[13px] font-medium transition-[background-color,transform] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:bg-field active:scale-[0.98] disabled:cursor-wait disabled:opacity-60"
+      className="flex h-8 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border border-line-input bg-surface px-3 text-[13px] sm:h-[34px] sm:px-4 font-medium transition-[background-color,transform] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:bg-field active:scale-[0.98] disabled:cursor-wait disabled:opacity-60"
     >
       {busy ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : <Download className="size-4" aria-hidden />}
-      {/* Download report */}
+      <span className="sm:hidden">Download report</span>
     </button>
   );
 }

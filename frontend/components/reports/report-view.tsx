@@ -99,7 +99,7 @@ export function ReportView({ data, period }: { data: DashboardData; period: stri
           <p className="text-[14px] text-ink-muted">There are no risks to show for this period.</p>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-line">
-            <div className="min-w-[760px]">
+            <div className="min-w-[960px]">
               <div className={cn(HEAD, "grid grid-cols-[70px_minmax(0,1fr)_150px_70px_140px_90px_110px] gap-3 bg-subtle px-4 py-3")}>
                 <span>ID</span><span>Risk</span><span>Department</span><span className="text-center">Rating</span><span>Owner</span><span>Status</span><span>Last review</span>
               </div>

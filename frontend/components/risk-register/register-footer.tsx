@@ -3,25 +3,10 @@
 import { useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronsUpDown } from "lucide-react";
 import { DropdownList } from "@/components/ui/dropdown";
+import { Round } from "@/components/ui/pagination";
 import { useOutsideClick } from "@/hooks/use-outside-click";
-import { cn } from "@/lib/utils";
 
 const SIZES = [8, 16, 24, 48].map((n) => ({ id: String(n), name: String(n) }));
-const EASE = "ease-[cubic-bezier(0.32,0.72,0,1)]";
-
-function Round({ label, disabled, onClick, children }: { label: string; disabled: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      disabled={disabled}
-      onClick={onClick}
-      className={cn("flex size-9 items-center justify-center rounded-full border border-line bg-surface transition duration-300 active:scale-95 disabled:text-ink-muted disabled:opacity-50", EASE, !disabled && "cursor-pointer hover:bg-field")}
-    >
-      {children}
-    </button>
-  );
-}
 
 /** Register footer: rows per page on the left; first, previous, next and last with "Page X of N" on the right. */
 export function RegisterFooter({ summary, page, perPage, total, onPage, onPerPage }: { summary: string; page: number; perPage: number; total: number; onPage: (page: number) => void; onPerPage: (n: number) => void }) {
