@@ -48,13 +48,13 @@ export default function ProfilePage() {
   const scope = (r: (typeof u.roles)[number]) => (WHOLE_ORG.includes(r.role) ? "All departments" : (r.department ?? r.division ?? "No department set"));
 
   return (
-    // The page gutter is 24px a side; at full width the card runs the whole 1200px.
-    <div className="rounded-[28px] border border-line bg-surface p-3 min-[1248px]:-mx-6">
+    <>
+      {/* Full-bleed: cancels the layout's top padding and breaks out of its max-width column. Height = old padding + card padding + banner. */}
       <div
-        className="relative h-[120px] w-full rounded-[20px] bg-gradient-to-r from-brand-bg via-brand-line to-brand-bg bg-cover bg-center sm:h-[200px]"
+        className="relative -mt-8 ml-[calc(50%-50vw)] h-[164px] w-screen bg-gradient-to-r from-brand-bg via-brand-line to-brand-bg bg-cover bg-center sm:-mt-12 sm:h-[260px]"
         style={u.bannerUrl ? { backgroundImage: `url(${u.bannerUrl})` } : undefined}
       >
-        <div className="absolute bottom-3 right-3 flex gap-2 sm:bottom-4 sm:right-4">
+        <div className="mx-auto flex h-full max-w-[1200px] items-end justify-end gap-2 px-4 pb-3 sm:px-6 sm:pb-4">
           {u.bannerUrl && (
             <button type="button" onClick={banner.remove} disabled={banner.busy} className="flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-surface/90 px-3 text-[13px] font-medium hover:bg-surface disabled:opacity-60">
               <Trash2 className="size-3.5" />
@@ -68,6 +68,8 @@ export default function ProfilePage() {
         </div>
         {banner.picker}
       </div>
+      {/* The page gutter is 24px a side; at full width the card runs the whole 1200px. */}
+      <div className="rounded-[28px] rounded-t-none bg-surface pt-3 min-[1248px]:-mx-6">
       <div className="relative flex flex-col gap-10 px-4 pb-8 pt-6 sm:px-10 sm:pb-10 lg:flex-row lg:gap-16">
         <div className="absolute left-4 top-[-44px] size-[88px] sm:left-10 sm:top-[-64px] sm:size-[128px]">
           <div
@@ -121,6 +123,7 @@ export default function ProfilePage() {
           </div>
         </div>
       </div>
-    </div>
+      </div>
+    </>
   );
 }
