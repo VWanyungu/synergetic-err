@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { RESTORE } from "@/hooks/use-register-return";
-import { Archive, ArchiveRestore, ArrowDown, ArrowLeftRight, ArrowUp, ChevronDown, ChevronRight, ChevronsUpDown, ChevronUp, CircleCheck, CircleDashed, Eye, Pencil } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowDown, ArrowLeftRight, ArrowUp, ChevronDown, ChevronRight, ChevronsUpDown, ChevronUp, CircleCheck, CircleDashed, Ellipsis, Eye, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { statusFiltered, useMitigationActions, type RegisterFilters } from "@/hooks/queries/use-risk-register";
 import { useOutsideClick } from "@/hooks/use-outside-click";
@@ -108,7 +108,7 @@ function Header({
   if (!menus) {
     const label = (text: string, w: string) => <div className={cn(HEAD, "flex h-7 items-center text-ink-muted", w)}>{text}</div>;
     return (
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-line pb-3 sm:flex-nowrap sm:gap-3">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-line pb-3 max-sm:hidden sm:flex-nowrap sm:gap-3">
         <span className="hidden w-6 shrink-0 sm:block" />
         <div className={cn(HEAD, "hidden h-7 flex-1 items-center text-ink-muted sm:flex")}>Risk</div>
         {label("Department", "max-lg:hidden lg:w-[170px] lg:shrink-0")}
@@ -208,7 +208,7 @@ function Scale({ label, value }: { label: string; value: number }) {
           <span className="text-[14px] font-medium leading-[1.4]">{value}</span>
           <span className="text-[13px] leading-normal text-ink-muted">/ 5</span>
         </span>
-        <span className="flex gap-[3px]">
+        <span className="flex gap-[3px] max-sm:hidden">
           {[1, 2, 3, 4, 5].map((i) => (
             <span key={i} className={cn("h-1 w-[18px] rounded-full", i <= value ? "bg-ink" : "bg-line-input")} />
           ))}
@@ -230,13 +230,15 @@ function Panel({ risk, compact }: { risk: RegisterRisk; compact?: boolean }) {
   return (
     <div className="border-b border-line pb-4">
       <div className="rounded-md bg-subtle pb-0.5 pt-3.5">
-        <div className="flex flex-wrap gap-x-14 gap-y-4 border-b border-line pb-4 pl-4 pr-4 sm:pl-9 sm:pr-6">
+        <div className="flex flex-wrap gap-x-8 gap-y-4 max-sm:justify-between border-b border-line pb-4 pl-4 pr-4 sm:gap-x-14 sm:pl-9 sm:pr-6">
           <div className="flex flex-col gap-2">
             <span className={cn(HEAD, "text-ink-muted")}>Risk ID</span>
             <span className="font-mono text-[13px] leading-normal">{risk.code}</span>
           </div>
           <Scale label="Impact" value={risk.impact} />
           <Scale label="Likelihood" value={risk.likelihood} />
+          {/* Phones: Risk ID, impact and likelihood fill the first line; the response and the review button take the second. */}
+          <div className="-mt-4 basis-full sm:hidden" />
           <div className="flex flex-col gap-2">
             <span className={cn(HEAD, "text-ink-muted")}>Risk response</span>
             <span className="text-[14px] font-medium leading-[1.4]">{RESPONSE[risk.riskResponse]}</span>
@@ -255,12 +257,12 @@ function Panel({ risk, compact }: { risk: RegisterRisk; compact?: boolean }) {
         </div>
 
         <div className="mt-3.5 flex items-center gap-3 pb-0.5">
-          <span className="w-6 shrink-0" />
+          <span className="w-1 shrink-0 sm:w-6" />
           <span className={cn(HEAD, "flex-1 text-ink-muted")}>Mitigation actions</span>
           {!compact && (
             <>
               <span className={cn(HEAD, "hidden w-[170px] shrink-0 lg:block")} />
-              <span className={cn("w-[70px] shrink-0 sm:w-[110px]")} />
+              <span className={cn("w-[70px] shrink-0 max-sm:hidden sm:w-[110px]")} />
             </>
           )}
           <span className={cn(HEAD, "hidden w-[130px] shrink-0 text-ink-muted sm:block")}>Status</span>
@@ -278,7 +280,7 @@ function Panel({ risk, compact }: { risk: RegisterRisk; compact?: boolean }) {
             const overdue = !!a.dueDate && a.status !== "completed" && a.dueDate < today;
             return (
               <div key={a.id} className="flex items-center gap-3 border-t border-line py-3 first:border-t-0 [&:not(:first-of-type)]:border-t">
-                <span className="w-6 shrink-0" />
+                <span className="w-1 shrink-0 sm:w-6" />
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="text-[14px] font-medium leading-[1.4]">{a.title}</span>
                   <span className="text-[13px] leading-normal text-ink-muted">{a.owner ?? "Unassigned"}<span className="sm:hidden"> · {ACTION_STATUS[a.status].label}{a.dueDate ? ` · due ${fmt(a.dueDate)}` : ""}</span></span>
@@ -286,7 +288,7 @@ function Panel({ risk, compact }: { risk: RegisterRisk; compact?: boolean }) {
                 {!compact && (
                   <>
                     <span className="hidden w-[170px] shrink-0 lg:block" />
-                    <span className="w-[70px] shrink-0 sm:w-[110px]" />
+                    <span className="w-[70px] shrink-0 max-sm:hidden sm:w-[110px]" />
                   </>
                 )}
                 <span className="hidden w-[130px] shrink-0 sm:flex">
@@ -321,6 +323,34 @@ function ActionDialog({ id, kind, onClose }: { id: string; kind: "archive" | "tr
   return <RiskDialog kind={kind === "transfer" ? "transfer" : data.archived ? "unarchive" : "archive"} risk={data} onClose={onClose} onDone={onClose} />;
 }
 
+const MENU_ROW = "flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[14px] font-medium transition-[background-color,transform] duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] hover:bg-field active:scale-[0.98]";
+
+/** Phone only: the row's quick actions folded into one ellipsis button that opens a small menu. */
+function RowMenu({ risk, here, onDialog }: { risk: RegisterRisk; here: string; onDialog: (kind: "archive" | "transfer") => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+  useOutsideClick(ref, () => setOpen(false));
+  const pick = (kind: "archive" | "transfer") => { setOpen(false); onDialog(kind); };
+  return (
+    <span ref={ref} className="relative shrink-0 sm:hidden" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
+      <button type="button" aria-label={`Actions for ${risk.code}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} className={cn(ICON_BTN, "size-9", open && "bg-field text-ink")}>
+        <Ellipsis className="size-5" strokeWidth={1.75} />
+      </button>
+      {open && (
+        <div role="menu" className="absolute right-0 top-full z-30 mt-1 flex w-[200px] animate-[fade-up_450ms_cubic-bezier(0.32,0.72,0,1)] flex-col gap-0.5 rounded-2xl border border-line bg-surface p-1.5 shadow-[0_4px_16px_rgba(0,0,0,0.08)]">
+          <Link role="menuitem" href={`/risks/${risk.id}`} className={MENU_ROW}><Eye className="size-4 text-ink-muted" />View risk</Link>
+          {!risk.archivedAt && <Link role="menuitem" href={`/risks/${risk.id}/edit?from=${encodeURIComponent(here)}`} className={MENU_ROW}><Pencil className="size-4 text-ink-muted" />Edit risk</Link>}
+          <button type="button" role="menuitem" onClick={() => pick("transfer")} className={MENU_ROW}><ArrowLeftRight className="size-4 text-ink-muted" />Transfer risk</button>
+          <button type="button" role="menuitem" onClick={() => pick("archive")} className={MENU_ROW}>
+            {risk.archivedAt ? <ArchiveRestore className="size-4 text-ink-muted" /> : <Archive className="size-4 text-ink-muted" />}
+            {risk.archivedAt ? "Unarchive risk" : "Archive risk"}
+          </button>
+        </div>
+      )}
+    </span>
+  );
+}
+
 /** One expandable risk row. `compact` leaves out the status and last review columns, for narrower spaces. */
 export function Row({ risk, expanded, onToggle, compact }: { risk: RegisterRisk; expanded: boolean; onToggle: () => void; compact?: boolean }) {
   // The edit page returns here, and the register reopens with the filters it had.
@@ -336,16 +366,17 @@ export function Row({ risk, expanded, onToggle, compact }: { risk: RegisterRisk;
         onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onToggle(); } }}
         className={cn("flex cursor-pointer items-center gap-3 py-4 hover:bg-field/30", !expanded && "border-b border-line")}
       >
-        <span className="flex w-6 shrink-0 items-center">
+        <span className={cn("flex w-6 shrink-0 items-center", !compact && "max-sm:hidden")}>
           {expanded ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <Link href={`/risks/${risk.id}`} title={risk.title} className="max-w-[min(100%,420px)] cursor-pointer self-start truncate text-[14px] font-medium leading-[1.4] hover:text-brand hover:underline">{risk.title}</Link>
-          <span className="text-[13px] leading-normal text-ink-muted">{risk.category}</span>
+          <span className={cn("text-[13px] leading-normal text-ink-muted", !compact && "max-sm:hidden")}>{risk.category}</span>
+          {!compact && <span className={cn("text-[13px] font-medium leading-normal sm:hidden", LEVEL_TEXT[riskLevel(risk.rating)])}>Rating {risk.rating}</span>}
           <span className="truncate text-[13px] leading-normal text-ink-muted sm:hidden">{risk.department}</span>
         </span>
         <span className={cn("items-center text-[14px] leading-normal", COL.department)}>{risk.department}</span>
-        <span className={cn("flex items-center text-[15px] font-medium leading-[1.6]", COL.rating, LEVEL_TEXT[riskLevel(risk.rating)])}>
+        <span className={cn("flex items-center text-[15px] font-medium leading-[1.6]", COL.rating, !compact && "max-sm:hidden", LEVEL_TEXT[riskLevel(risk.rating)])}>
           {risk.rating}
         </span>
         {!compact && (
@@ -362,6 +393,7 @@ export function Row({ risk, expanded, onToggle, compact }: { risk: RegisterRisk;
                 {risk.archivedAt ? <ArchiveRestore className="size-4" /> : <Archive className="size-4" />}
               </button>
             </span>
+            <RowMenu risk={risk} here={here} onDialog={setDialog} />
           </>
         )}
       </div>

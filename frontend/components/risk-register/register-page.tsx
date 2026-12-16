@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ActiveFilters, PageHeader, SearchBar, type Chip } from "@/components/risk-register/controls";
+import { ActiveFilters, MoreMenu, PageHeader, SearchBar, type Chip } from "@/components/risk-register/controls";
 import { FilterButton, FilterPanel, MITIGATION, ORDERS } from "@/components/risk-register/filter-panel";
 import { currentMonth, monthLabel } from "@/components/risk-register/filter-menus";
 import { BulkUpdateDialog } from "@/components/risk-register/bulk-update-dialog";
@@ -130,6 +130,7 @@ export function RegisterPage({ mode, id }: { mode: "department" | "division"; id
           <SearchBar value={filters.q} onSearch={(q) => change({ q })} />
         </div>
         <FilterButton open={panelOpen} count={activeCount} onClick={() => setPanelOpen((o) => !o)} />
+        <MoreMenu canCreate={!leadOnly} onBulk={leadOnly ? undefined : () => setBulkOpen(true)} />
       </div>
       {panelOpen && (
         <FilterPanel
