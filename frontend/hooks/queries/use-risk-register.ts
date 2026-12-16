@@ -42,7 +42,7 @@ export const DEFAULT_FILTERS: RegisterFilters = {
   ownerIds: [],
   responses: [],
   departmentIds: [],
-  sort: "latest",
+  sort: "rating_desc",
   page: 1,
   perPage: PER_PAGE,
 };

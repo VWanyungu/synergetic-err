@@ -104,14 +104,14 @@ const INSTRUCTIONS = [
   '1. Change the white cells on the Risks sheet. Grey columns (Code, Department, Current rating) are for reference and cannot be changed.',
   '2. Leave the Risk ID and Version columns (hidden) alone: they tell us which risk each row is and whether it changed since you downloaded this file.',
   '3. Title, Category, Risk response, Impact and Likelihood are required. Pick Category and Risk response from the dropdowns.',
-  '4. Impact and Likelihood are whole numbers from 1 to 5. The rating is Impact x Likelihood.',
+  '4. Impact and Likelihood are whole numbers from 1 to 5.',
   '5. Owner email must match an existing user. Leave it blank to remove the owner.',
   '6. Next review date uses the format YYYY-MM-DD. Leave it blank to clear it.',
   '7. Leave Description blank to clear it.',
-  '8. Choosing "accept" as the response closes the risk; any other response reopens it.',
+  '8. Choosing "accept" as the response marks the risk as inactive. It becomes active with any other response.',
   '9. Do not add or delete rows, or rename the column headers.',
-  '10. The Mitigation plans sheet lists each risk’s existing plans. Change the white cells: Plan title is required, Plan status is picked from the dropdown, Plan owner email must match an existing user (blank removes the owner) and Plan due date uses YYYY-MM-DD (blank clears it).',
-  '    To add a plan, use one of the empty rows at the bottom of that sheet: pick the Risk code, then fill the title (status defaults to not_started). Plans cannot be removed here.',
+  '10. The Mitigation plans sheet lists each risk’s existing plans. Only change the white cells: Plan title is required, Plan status is picked from the dropdown, Plan owner email must match an existing user (blank removes the owner) and Plan due date uses YYYY-MM-DD (blank clears it).',
+  '    To add a plan, use one of the empty rows at the bottom of that sheet. Plans cannot be removed here.',
   '11. Upload the file back in the register. You will see a preview of every change before anything is saved.',
 ];
 

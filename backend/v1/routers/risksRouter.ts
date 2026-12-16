@@ -63,7 +63,7 @@ export const registerQuerySchema = Joi.object({
   departments: uuidList,
   reviewMonth: Joi.string().pattern(/^\d{4}-(0[1-9]|1[0-2])$/).empty(''),
   reviewState: csv(['reviewed', 'not_reviewed']).default([]),
-  sort: Joi.string().valid('latest', 'rating_desc', 'rating_asc', 'reviewed', 'title', 'department', 'owner', 'status').default('latest'),
+  sort: Joi.string().valid('latest', 'rating_desc', 'rating_asc', 'reviewed', 'title', 'department', 'owner', 'status').default('rating_desc'),
   page: Joi.number().integer().min(1).default(1),
   perPage: Joi.number().integer().min(1).max(100).default(8),
 });

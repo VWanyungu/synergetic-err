@@ -101,9 +101,9 @@ function Header({
   const caret = (isOpen: boolean) => (isOpen ? <ChevronUp className="size-3" /> : <ChevronDown className="size-3" />);
   // Counts only mean something when the table was loaded with facets (the dashboard table has none).
   const counts = facets && facets.ratings.high + facets.ratings.medium + facets.ratings.low > 0 ? facets.ratings : undefined;
-  // Rating cycles: ascending, descending, then back to the default order.
+  // Rating flips between highest first (the default) and lowest first.
   const ratingSort = filters.sort === "rating_asc" ? "asc" : filters.sort === "rating_desc" ? "desc" : null;
-  const nextRating = ratingSort === null ? "rating_asc" : ratingSort === "asc" ? "rating_desc" : "latest";
+  const nextRating = ratingSort === "asc" ? "rating_desc" : "rating_asc";
 
   if (!menus) {
     const label = (text: string, w: string) => <div className={cn(HEAD, "flex h-7 items-center text-ink-muted", w)}>{text}</div>;
