@@ -119,16 +119,17 @@ export function SearchBar({ value, onSearch }: { value: string; onSearch: (q: st
         e.preventDefault();
         onSearch(draft.trim());
       }}
-      className="flex h-12 items-center gap-3 rounded-full bg-field pl-5 pr-1.5 sm:h-14 sm:pl-[26px] sm:pr-2"
+      className="flex h-12 items-center gap-3 rounded-full bg-field px-5 sm:h-14 sm:pl-[26px] sm:pr-2"
     >
       <input
+        enterKeyHint="search"
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         placeholder="Search risks"
         aria-label="Search risks"
         className="min-w-0 flex-1 bg-transparent text-[15px] leading-[1.6] outline-none placeholder:text-placeholder"
       />
-      <button type="submit" aria-label="Search" className="btn-primary btn-auto !size-10 !p-0">
+      <button type="submit" aria-label="Search" className="btn-primary btn-auto !size-10 !p-0 max-sm:!hidden">
         <Search className="size-5" />
       </button>
     </form>
